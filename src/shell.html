@@ -61,6 +61,40 @@ select{background:#3d3958;color:var(--cream);border:1px solid rgba(255,245,225,.
 .langrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;font-weight:700}
 @media (max-width:430px){button{font-size:.9rem;padding:6px 10px 4px}#cash{font-size:1.3rem}}
 @media (prefers-reduced-motion:reduce){#cash.pop b{animation:none}}
+
+/* Visual/gameplay refresh: responsive HUD, controls, mini-map and onboarding. */
+:root{--panel:rgba(30,48,52,.94);--ink:#23383e;--gold:#ffcf66;--cream:#fff8e8}
+#hud{padding-block:12px;gap:10px}
+#cash,#water,#dayTime,#satisfaction,#event,#hint,#step,.ghost{box-shadow:0 3px 0 rgba(20,40,35,.12)}
+#cash{border:1px solid rgba(255,255,255,.18)}
+#stats{gap:5px}
+#metaStats{display:flex;gap:5px;flex-wrap:wrap}
+#dayTime,#satisfaction{font-weight:700;font-size:.78rem;border-radius:9px;padding:3px 8px;background:var(--panel);white-space:nowrap}
+#satisfaction{color:#ffdc8a}
+#event{font-size:.82rem;padding:4px 10px;border-radius:10px;background:#f8cf6d;color:#2b453c;font-weight:800;line-height:1.3}
+#bottom{position:relative;align-items:stretch;gap:5px}
+#mapControls{align-self:flex-end;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#zoomControls{display:flex;gap:5px}
+#zoomControls button{min-width:34px;min-height:34px;font-size:1.2rem;padding:1px 10px}
+#miniMap{max-width:130px;width:130px;height:78px;border-radius:10px;border:2px solid rgba(255,255,255,.75);box-shadow:0 3px 12px rgba(25,45,45,.22)}
+#hint,#toast,#step{align-self:center}
+#hint{max-width:min(95%,34rem);font-size:1rem;border:1px solid rgba(255,255,255,.12)}
+#step{font-size:.78rem;line-height:1.2;background:#ffcf66;color:#30423a;border-radius:8px;font-weight:800;padding:3px 10px}
+.card{box-sizing:border-box;border:1px solid rgba(255,255,255,.13);box-shadow:0 20px 44px rgba(23,42,40,.25);background:#233a3e}
+.card h1,.card h2{color:#ffcf66}.row .desc{color:#c3d7d4}
+.card p.small{color:#c3d7d4}.card p.offline{background:#365850;color:#ffe3a4;font-weight:700;padding:8px;border-radius:10px}
+.row button{min-width:4.8rem}.pips i{background:#536b6a}.card h3{color:#abcac3}
+button:hover:not(:disabled){filter:brightness(1.05)}
+@media (max-width:520px){
+  #hud{padding:8px max(9px,env(safe-area-inset-right,0px)) 8px max(9px,env(safe-area-inset-left,0px))}
+  #top{gap:6px;flex-wrap:nowrap}#btns{gap:4px;max-width:59%}
+  #btns button{font-size:.83rem;padding:6px 9px;min-height:32px}
+  #metaStats{max-width:135px}#dayTime,#satisfaction{font-size:.7rem;padding:3px 6px}
+  #miniMap{width:96px;height:58px}
+  #zoomControls button{min-width:33px;min-height:33px}
+  #hint{font-size:.88rem;max-width:100%;padding:7px 12px}
+  #step{font-size:.7rem}.card{padding:15px}
+}
 </style>
 
 <div id="wrap">
@@ -70,6 +104,7 @@ select{background:#3d3958;color:var(--cream);border:1px solid rgba(255,245,225,.
       <div id="stats">
         <div id="cash"><span class="coin"></span><b id="money">0</b></div>
         <div id="water" aria-label="Water tank"><span class="drop"></span><i><b id="wbar"></b></i></div>
+        <div id="metaStats"><span id="dayTime"></span><span id="satisfaction" aria-label="Customer satisfaction"></span></div><div id="event" hidden></div>
       </div>
       <div id="btns">
         <button id="upBtn" type="button"><span id="upTxt">Upgrades</span><span id="upDot" hidden></span></button>
@@ -78,7 +113,8 @@ select{background:#3d3958;color:var(--cream);border:1px solid rgba(255,245,225,.
       </div>
     </div>
     <div id="bottom">
-      <div id="toast" hidden></div>
+      <div id="mapControls"><canvas id="miniMap" width="160" height="96" aria-label="Minimap"></canvas><div id="zoomControls"><button id="zoomOut" class="ghost" type="button" aria-label="Zoom out">−</button><button id="zoomIn" class="ghost" type="button" aria-label="Zoom in">+</button></div></div>
+      <div id="toast" hidden></div><div id="step" hidden></div>
       <div id="hint"></div>
     </div>
   </div>
@@ -88,6 +124,7 @@ select{background:#3d3958;color:var(--cream);border:1px solid rgba(255,245,225,.
       <h1>Shine &amp; Tune</h1>
       <p id="sTag"></p>
       <p id="sHow" class="small"></p>
+      <p id="offlineNote" class="offline" hidden></p>
       <div class="langrow"><label for="langSel" id="sLang"></label><select id="langSel"></select></div>
       <button id="goBtn" type="button" class="go"></button>
     </div>
@@ -115,6 +152,10 @@ select{background:#3d3958;color:var(--cream);border:1px solid rgba(255,245,225,.
       <div class="row"><div class="info"><div class="name" id="lSnd"></div></div><button id="sndBtn" type="button"></button></div>
       <div class="row"><div class="info"><div class="name" id="lMus"></div></div><button id="musBtn" type="button"></button></div>
       <div class="row"><div class="info"><label class="name" for="langSel2" id="lLang"></label></div><select id="langSel2"></select></div>
+      <div class="row"><div class="info"><div class="name" id="lGuide"></div></div><button id="guideBtn" type="button"></button></div>
+      <div class="row"><div class="info"><div class="name" id="lMini"></div></div><button id="miniBtn" type="button"></button></div>
+      <div class="row"><div class="info"><label class="name" for="outfitSel" id="lOutfit"></label></div><select id="outfitSel"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option></select></div>
+      <div class="row"><div class="info"><label class="name" for="decorSel" id="lDecor"></label></div><select id="decorSel"><option value="0"></option><option value="1"></option><option value="2"></option></select></div>
       <div class="foot">
         <button id="resetBtn" type="button" class="ghost"></button>
         <button id="resumeBtn" type="button"></button>

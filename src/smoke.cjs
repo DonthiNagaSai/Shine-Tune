@@ -1,0 +1,39 @@
+/* Run: node src/smoke.cjs. Uses a lightweight DOM/Canvas stub, no browser dependencies. */
+const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
+const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
+const code=shell.split('<script>')[1]+body.replace('</script>','');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects};})();');
+const grad={addColorStop(){}};
+let screenW=430,screenH=850,drawnText=[];
+const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
+const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){this[k]=fn},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
+const document={getElementById(id){return elements[id]??=elt(id)},createElement:elt,createTextNode:s=>s,body:elt('body'),documentElement:elt('html'),addEventListener(){}};
+for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)document.getElementById(id).appendChild(elt('option'))}
+let saves={};const context={console,document,window:null,localStorage:{getItem:k=>saves[k]||null,setItem:(k,v)=>{saves[k]=v}},navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};context.window=context;
+vm.runInNewContext(testCode,context);const t=context.test;
+assert(t,'test harness initialized');t.go();
+assert.equal(t.advice().step,1);
+for(const [w,h] of [[320,720],[360,800],[390,844],[430,932],[1000,750]]){
+  screenW=w;screenH=h;drawnText=[];t.resize();t.draw();
+  for(let i=0;i<5;i++){const x=t.P(...t.lqSlot(i),.87)[0];assert(x>=13&&x<=w-13,'queue fits '+w)}
+  assert(drawnText.some(item=>item.s==='SERVE'),'service label visible');
+  for(const r of t.getLabels().slice(1)){assert(r.x-r.w/2>=-1&&r.x+r.w/2<=w+1,'label within width')}
+}
+assert.notEqual(t.getSeq().find(p=>p.id==='cash').x,t.coords().LSERVE[0]);
+for(const k of Object.keys(t.T.en))for(const lang of Object.keys(t.T))assert(t.T[lang][k],'missing translation '+lang+':'+k);
+console.log('PASS: responsive queue, visible service label, separate cashier plot and all language keys');
+screenW=430;screenH=850;t.resize();drawnText=[];
+const c=t.coords(),run=(x,y,seconds)=>{t.player.x=x;t.player.y=y;for(let i=0;i<seconds*20;i++)t.update(.05);t.draw()};
+run(c.LHAMP[0]-.9,c.LHAMP[1],1);assert(t.player.stack.includes('dirtyBag'),'pickup');
+run(c.LWX(0)-.8,8,1);assert(t.getWashers()[0].q.length>0||t.getWashers()[0].inq.length>0,'washer load');
+run(c.LWX(0),9.1,7);assert(t.player.stack.includes('cleanBag'),'clean pickup');
+run(c.LCOUNT[0]+1,c.LCOUNT[1],1.5);run(c.LSERVE[0],c.LSERVE[1],4);console.log('service',t.getShops()[0].cash,t.getPS().coins,t.getPS().served);assert(t.getPS().served>0,'first service');
+run(c.LCASH[0],c.LCASH[1],3);assert(t.getPS().coins>0||Object.values(t.getPS().pp).some(v=>v>0),'cash collection');
+console.log('PASS: first laundry order from pickup through cash',t.getPS().coins);
+t.getPS().b.cash=1;t.getPS().b.lr1=1;t.getPS().coins=10000;t.recalc();
+const u=t.crewUpgrades();assert(u.some(u=>u.id==='crewSpeed-lr1'));assert(u.some(u=>u.id==='crewWork-cash'));
+t.getPS().u['crewSpeed-lr1']=1;const rate=t.autonomousRate();assert(rate>0);t.getPS().offlineRate=rate;t.S.last=Date.now()-7200000;const earn=t.awardOffline();assert(earn>0);console.log('PASS: automation offline award',earn);
+t.openSheet('panel');t.closeSheet();t.changeZoom(-.15);assert.equal(t.S.zoom,.85);
+for(let i=0;i<6;i++){t.enterPlaza(i);let ps=t.getPS();for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});t.enterPlaza(i);for(let n=0;n<1200;n++){t.update(.05);if(n%100===0)t.draw()}assert(Number.isFinite(t.autonomousRate()));t.openSheet('panel');t.closeSheet();console.log('PASS: fully staffed plaza',i+1,'shops',t.getShops().length,'offline rate',t.autonomousRate().toFixed(2))}
+const sp=t.getShops()[0];let ps=t.getPS();ps.time=5*180;const before=sp.cash;t.pay(sp,100,{vip:true,waited:0});assert.equal(t.eventMult(),1.5);assert(sp.cash-before>225);assert(ps.tips>0);
+console.log('PASS: VIP tips and weekend multiplier');

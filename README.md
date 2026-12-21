@@ -25,8 +25,29 @@ Open `index.html` in any modern browser, or host the file on any static host.
 | Buy a plot | stand still on the green plot | same |
 | Pause | leave the app | `Esc` |
 
-Progress saves to `localStorage` per plaza. The game pauses when you leave and resumes
-where you left off — nothing runs while you are away.
+Progress saves to `localStorage` per plaza, including uncollected cash and appearance settings.
+The world pauses while away; automated services earn an estimated offline reward at a
+conservative 30% of their capacity, capped at four hours. The reward requires hired
+staff and the necessary supply chain, and is credited to the last active plaza.
+
+### Graphics and gameplay update
+
+- A six-step first-order guide, objective arrows, minimap, and adjustable camera zoom.
+- Individual runner speed/capacity and cashier/station productivity upgrades, with
+  before-and-after values in the Upgrades menu.
+- VIP customers, satisfaction ratings and fast-service tips; accelerated in-game
+  days include weekend rushes and a midweek double-income period.
+- Detailed character outfits, vehicle silhouettes, animated washers, washing
+  effects, improved shadows and a day/night tint. Choose an outfit and landscaping
+  style in the pause menu.
+- The adaptive camera frames the first laundromat, waiting customers and player within
+  the usable screen area; zoom controls remain available when exploring.
+- Service labels are rendered above scenery, and the cashier hire plot is separate
+  from the manual service spot. Paths, planters and benches fill unused space without
+  blocking gameplay.
+- All new feature strings have translations in the seven supported languages.
+- Offscreen scenery and customers are culled, and paused or hidden scenes avoid
+  unnecessary drawing. Real Android hardware performance still needs verification.
 
 ## The shops
 
@@ -87,6 +108,7 @@ plaza and pays 50% more, which rewards building shops that sit near each other.
 src/shell.html   markup, CSS, HUD, sheets
 src/body.html    the game: data tables, simulation, renderer, UI
 src/build.py     inlines the font subsets and concatenates the two into index.html
+src/smoke.cjs    dependency-free Node regression checks for game logic and viewport geometry
 tools/sim.py     runs the pacing bot over chosen plazas
 tools/calib2.py  binary-searches each plaza's cost curve to hit a target length
 app/             Capacitor shell that packages index.html as an Android app
@@ -132,7 +154,7 @@ python3 tools/sim.py '[[0,0.9],[5,0.9]]'     # time plazas 1 and 6
 python3 tools/calib2.py '[0,1,2,3,4,5]' '[0.9]'   # re-tune all six
 ```
 
-Both scripts drive the page with Playwright and Chromium.
+Both scripts drive the page with Playwright and Chromium. Run `node src/smoke.cjs` for a quicker dependency-free logic, translation and camera geometry check. It is not a substitute for a real browser or Android playthrough.
 
 ![Buying a washer](docs/04-build-effect.png)
 
