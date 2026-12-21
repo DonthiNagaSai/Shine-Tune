@@ -25,8 +25,23 @@ Open `index.html` in any modern browser, or host the file on any static host.
 | Buy a plot | stand still on the green plot | same |
 | Pause | leave the app | `Esc` |
 
-Progress saves to `localStorage` per plaza. The game pauses when you leave and resumes
-where you left off — nothing runs while you are away.
+Progress saves to `localStorage` per plaza, including uncollected cash and appearance settings.
+The world pauses while away; automated services earn an estimated offline reward at a
+conservative 30% of their capacity, capped at four hours. The reward requires hired
+staff and the necessary supply chain, and is credited to the last active plaza.
+
+### Graphics and gameplay update
+
+- A six-step first-order guide, objective arrows, minimap, and adjustable camera zoom.
+- Individual runner speed/capacity and cashier/station productivity upgrades, with
+  before-and-after values in the Upgrades menu.
+- VIP customers, satisfaction ratings and fast-service tips; accelerated in-game
+  days include weekend rushes and a midweek double-income period.
+- Detailed character outfits, vehicle silhouettes, animated washers, washing
+  effects, improved shadows and a day/night tint. Choose an outfit and landscaping
+  style in the pause menu.
+- The new feature strings currently fall back to English in other languages.
+  Economy pacing and phone performance still need a full playthrough before release.
 
 ## The shops
 
