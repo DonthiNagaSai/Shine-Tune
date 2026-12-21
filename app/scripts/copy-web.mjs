@@ -45,6 +45,31 @@ const foreground = join(here, "..", "resources", "icon-foreground.png");
 const background = join(here, "..", "resources", "icon-background.png");
 const res = join(here, "..", "android", "app", "src", "main", "res");
 
+// The resource is already padded on a transparent 108dp-equivalent canvas.
+// Keep all substantial foreground pixels inside the 66dp safe circle; reject
+// an accidental full-bleed or double-padded replacement before producing APKs.
+const fgMeta = await sharp(foreground).metadata();
+if (!fgMeta.hasAlpha || fgMeta.width !== 1024 || fgMeta.height !== 1024) {
+  throw new Error("Adaptive foreground must be a transparent 1024×1024 PNG.");
+}
+const fgPixels = await sharp(foreground).ensureAlpha().raw().toBuffer();
+let visible = 0, maxRadius = 0;
+for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
+  if (fgPixels[(y * 1024 + x) * 4 + 3] < 64) continue;
+  visible++;
+  maxRadius = Math.max(maxRadius, Math.hypot(x - 511.5, y - 511.5));
+}
+if (visible < 1024 * 1024 * .05 || maxRadius / 1024 * 108 > 33) {
+  throw new Error("Adaptive foreground is empty, too small, or extends outside the 66dp safe circle.");
+}
+console.log(`Adaptive foreground validated: radius ${(maxRadius / 1024 * 108).toFixed(2)}dp (limit 33dp).`);
+
+// Match the adaptive viewport for the pre-Android-8 round fallback while
+// keeping the selected square icon untouched for legacy and store artwork.
+const composed = await sharp(background).resize(1024, 1024)
+  .composite([{ input: foreground }]).png().toBuffer();
+const roundViewport = await sharp(composed).extract({ left: 171, top: 171, width: 682, height: 682 }).png().toBuffer();
+
 const densities = { ldpi: .75, mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
 for (const [density, scale] of Object.entries(densities)) {
   const dir = join(res, "mipmap-" + density);
@@ -59,19 +84,17 @@ for (const [density, scale] of Object.entries(densities)) {
     const distance = Math.hypot(x + .5 - size / 2, y + .5 - size / 2);
     mask[(y * size + x) * 4 + 3] = Math.round(255 * Math.max(0, Math.min(1, size / 2 + .5 - distance)));
   }
-  await sharp(square).composite([{ input: mask, raw: { width: size, height: size, channels: 4 }, blend: "dest-in" }])
+  await sharp(roundViewport).resize(size, size).ensureAlpha().composite([{ input: mask, raw: { width: size, height: size, channels: 4 }, blend: "dest-in" }])
     .png().toFile(join(dir, "ic_launcher_round.png"));
   await sharp(foreground).resize(layer, layer).png().toFile(join(dir, "ic_launcher_foreground.png"));
   await sharp(background).resize(layer, layer).png().toFile(join(dir, "ic_launcher_background.png"));
 }
-// Android 8+ crops the central 72dp of a 108dp adaptive icon. The foreground
-// inset keeps the selected scene visible in both rounded-square and circle masks.
+// Android 8+ displays the central 72dp of the 108dp layers. The foreground
+// artwork already fits the 66dp safe circle; an extra XML inset would shrink it twice.
 const adaptive = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_background" />
-    <foreground>
-        <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="16.7%" />
-    </foreground>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
 </adaptive-icon>
 `;
 const adaptiveDir = join(res, "mipmap-anydpi-v26");
