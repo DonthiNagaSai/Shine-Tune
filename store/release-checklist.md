@@ -1,19 +1,21 @@
 # Shine & Tune — initial Play Store release checklist
 
-Prepared 21 December 2026. This is a draft for developer review, not a submitted store declaration. Keep all changes on the naga branch until the developer approves a merge to main.
+Prepared 21 December 2026. This is a draft for developer review, not a submitted store declaration. The developer has approved merging the changes from naga to main after the release build passes.
 
 ## Build and privacy
 
 - [x] Selected launcher artwork is included in the Android build pipeline.
+- [x] Adaptive icon foreground is transparent and padded, fitting within Android's 66dp safe circle. The original square and Play Store artwork remain unchanged; circular and rounded-square masks were previewed locally.
 - [x] Privacy policy is available on the start screen and pause menu, with localized navigation labels; policy text is in English.
 - [x] The policy is packaged offline in Android assets.
 - [x] Android backup and device-transfer exclusions are configured. Progress may not restore on another device.
 - [x] Local source smoke tests cover privacy navigation and gameplay regression cases.
-- [ ] Verify CI [run 10](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50894941513), including debug APK, unsigned AAB and bundled policy.
+- [x] CI [run 10](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50894941513) passed at fc8bdb1: debug APK, unsigned AAB, and bundled privacy policy verification.
+- [ ] Verify the new CI run with the corrected adaptive foreground and the build-time safe-zone check.
 - [ ] Install the new APK on real phones. Confirm new launcher icon, offline privacy screen, hardware Back, saved progress across restarts, gameplay performance, and a full first session. Test a smaller phone and a newer Android version.
 - [ ] Verify the final public privacy URL after the approved merge: https://donthinagasai.github.io/Shine-Tune/privacy.html (must load without login).
 - [ ] Securely create or select the developer's upload keystore. Sign the release AAB; verify the signature and package name. Do not commit passwords or private keys to GitHub. Retain a secure backup of the key.
-- [ ] Approve PR from naga to main, then verify the release build corresponds to the approved code.
+- [ ] Merge approved PR from naga to main, then verify the release build corresponds to the approved code.
 
 ## Listing draft
 
