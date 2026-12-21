@@ -33,6 +33,7 @@ const out = html.replace("</body>", BRIDGE + "</body>");
 
 mkdirSync(join(here, "..", "www"), { recursive: true });
 writeFileSync(join(here, "..", "www", "index.html"), out);
+writeFileSync(join(here, "..", "www", "privacy.html"), readFileSync(join(root, "privacy.html")));
 console.log(`www/index.html written (${Math.round(out.length / 1024)} KB)`);
 
 // Rebuild launcher resources at every sync so the Android APK always uses the
