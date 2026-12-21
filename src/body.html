@@ -78,6 +78,13 @@ Object.assign(T.hi,{"crew":"कर्मचारी दल","crewSpeed":"चल
 Object.assign(T.te,{"crew":"సిబ్బంది","crewSpeed":"నడక వేగం","crewCap":"మోసే సామర్థ్యం","crewWork":"సేవా ఉత్పాదకత","guide":"దిశానిర్దేశ సహాయం","mapLabel":"చిన్న మ్యాప్","outfit":"దుస్తులు","decor":"తోట అలంకరణ","look0":"క్లాసిక్","look1":"సముద్రం","look2":"అడవి","look3":"సూర్యాస్తమయం","dec0":"క్లాసిక్","dec1":"పూల తోట","dec2":"తాటి చెట్లు","day":"రోజు {0}","rush":"వారాంతపు రద్దీ · +50% నాణేలు","double":"రెట్టింపు ఆదాయం · 2× నాణేలు","vip":"VIP","tip":"టిప్ +{0}","happy":"కస్టమర్ సంతృప్తి","step":"మొదటి ఆర్డర్ · {0}/6","wash_wait":"వాషింగ్ మెషీన్ పని చేస్తోంది. నీలి చాప మీద ఉన్న శుభ్రమైన బట్టలను తీసుకోండి.","hamperLabel":"మురికి బట్టలు","cleanLabel":"శుభ్రమైన బట్టలు","cashLabel":"నాణేలు తీసుకోండి","offNote":"ఆఫ్‌లైన్ ఆదాయం: {0} నాణేలు. ఎక్కువ ఆటోమేషన్‌తో ఎక్కువ ఆదాయం వస్తుంది.","special":"VIP కస్టమర్‌కు సేవ పూర్తయింది!","zoomIn":"జూమ్ పెంచండి","zoomOut":"జూమ్ తగ్గించండి","progress":"ప్లాజా పురోగతి"});
 Object.assign(T.id,{"crew":"Kru","crewSpeed":"Kecepatan berjalan","crewCap":"Kapasitas angkut","crewWork":"Produktivitas layanan","guide":"Bantuan navigasi","mapLabel":"Peta mini","outfit":"Pakaian","decor":"Penataan taman","look0":"Klasik","look1":"Laut","look2":"Hutan","look3":"Senja","dec0":"Klasik","dec1":"Taman bunga","dec2":"Pohon palem","day":"Hari {0}","rush":"Ramai akhir pekan · +50% koin","double":"Pendapatan ganda · 2× koin","vip":"VIP","tip":"Tip +{0}","happy":"Kepuasan pelanggan","step":"Pesanan pertama · {0}/6","wash_wait":"Mesin cuci sedang bekerja. Ambil cucian bersih di keset biru.","hamperLabel":"CUCIAN KOTOR","cleanLabel":"CUCIAN BERSIH","cashLabel":"AMBIL KOIN","offNote":"Pendapatan offline: {0} koin. Makin banyak otomatisasi, makin banyak pendapatan.","special":"Pelanggan VIP telah dilayani!","zoomIn":"Perbesar","zoomOut":"Perkecil","progress":"Kemajuan plaza"});
 Object.assign(T.ar,{"crew":"الطاقم","crewSpeed":"سرعة المشي","crewCap":"سعة الحمل","crewWork":"إنتاجية الخدمة","guide":"مساعدة التنقل","mapLabel":"خريطة مصغرة","outfit":"الملابس","decor":"تنسيق الحدائق","look0":"كلاسيكي","look1":"المحيط","look2":"الغابة","look3":"الغروب","dec0":"كلاسيكي","dec1":"حديقة الزهور","dec2":"أشجار النخيل","day":"اليوم {0}","rush":"ازدحام نهاية الأسبوع · +50% عملات","double":"دخل مضاعف · 2× عملات","vip":"VIP","tip":"إكرامية +{0}","happy":"رضا العملاء","step":"الطلب الأول · {0}/6","wash_wait":"الغسالة تعمل. اجمع الملابس النظيفة من الحصيرة الزرقاء.","hamperLabel":"ملابس متسخة","cleanLabel":"ملابس نظيفة","cashLabel":"اجمع العملات","offNote":"الأرباح دون اتصال: {0} عملة. كلما زادت الأتمتة زادت الأرباح.","special":"تمت خدمة عميل VIP!","zoomIn":"تكبير","zoomOut":"تصغير","progress":"تقدم الساحة"});
+Object.assign(T.en,{"privacy": "Privacy policy", "privacyClose": "Close"});
+Object.assign(T.es,{"privacy": "Política de privacidad", "privacyClose": "Cerrar"});
+Object.assign(T.pt,{"privacy": "Política de privacidade", "privacyClose": "Fechar"});
+Object.assign(T.hi,{"privacy": "गोपनीयता नीति", "privacyClose": "बंद करें"});
+Object.assign(T.te,{"privacy": "గోప్యతా విధానం", "privacyClose": "మూసివేయండి"});
+Object.assign(T.id,{"privacy": "Kebijakan privasi", "privacyClose": "Tutup"});
+Object.assign(T.ar,{"privacy": "سياسة الخصوصية", "privacyClose": "إغلاق"});
 function tr(k,a){let s=(T[S.lang]&&T[S.lang][k])||T.en[k]||k;if(a!==undefined)s=s.replace('{0}',a);return s}
 
 /* ---------- world data ---------- */
@@ -1052,10 +1059,26 @@ function frame(ts){const raw=(ts-last)/1000||0,dt=Math.min(.05,raw);last=ts;
 function openSheet(id){for(const k of ['panel','maps','menu'])$(k).hidden=k!==id;sheet=id;joy=null;for(const k in keys)keys[k]=false;
   if(id==='panel')renderPanel();if(id==='maps')renderMaps();if(id==='menu')renderMenu()}
 function closeSheet(){for(const k of ['panel','maps','menu'])$(k).hidden=true;sheet=null;sceneDirty=true;last=performance.now()}
-function back(){if(!S.started)return;if(sheet)closeSheet();else openSheet('menu')}
+let privacyPrevious=null;
+function openPrivacy(e){
+  if(e)e.preventDefault();
+  if(sheet==='privacy')return;
+  privacyPrevious=sheet;
+  if(S.started)$('menu').hidden=true;else $('start').hidden=true;
+  $('privacy').hidden=false;sheet='privacy';joy=null;
+  for(const k in keys)keys[k]=false;
+  if($('privacyClose').focus)$('privacyClose').focus();
+}
+function closePrivacy(){
+  $('privacy').hidden=true;sheet=privacyPrevious;privacyPrevious=null;
+  if(S.started)$('menu').hidden=false;else $('start').hidden=false;
+  const link=$(S.started?'menuPrivacy':'startPrivacy');if(link.focus)link.focus();
+  sceneDirty=true;last=performance.now();
+}
+function back(){if(sheet==='privacy'){closePrivacy();return}if(!S.started)return;if(sheet)closeSheet();else openSheet('menu')}
 /* Android hardware back, used by the native shell: close an open sheet, or pause.
    Returns false from the pause menu so the shell knows it may exit the app. */
-window.ShineTuneBack=function(){if(!S.started)return false;
+window.ShineTuneBack=function(){if(sheet==='privacy'){closePrivacy();return true}if(!S.started)return false;
   if(sheet==='menu'){save();return false}
   if(sheet){closeSheet();return true}
   openSheet('menu');return true};
@@ -1113,6 +1136,8 @@ function applyLang(){sceneDirty=true;document.documentElement.lang=S.lang;$('wra
   $('goBtn').textContent=tr(S.pl.some(p=>p.coins>0||Object.keys(p.b).length)?'back':'open');
   $('pTitle').textContent=tr('upg');$('closeBtn').textContent=tr('back');$('mTitle').textContent=tr('plz');$('mClose').textContent=tr('back');
   $('mnTitle').textContent=tr('paused');$('lSnd').textContent=tr('snd');$('lMus').textContent=tr('mus');$('lLang').textContent=tr('lang');$('resumeBtn').textContent=tr('resume');
+  for(const id of ['startPrivacy','menuPrivacy','privacyTitle'])$(id).textContent=tr('privacy');
+  $('privacyFrame').setAttribute('title',tr('privacy'));$('privacyClose').textContent=tr('privacyClose');
   $('langSel').value=$('langSel2').value=S.lang;SEQ=buildSeq();
   const labels={lGuide:'guide',lMini:'mapLabel',lOutfit:'outfit',lDecor:'decor'};
   for(const [id,k] of Object.entries(labels))$(id).textContent=tr(k);
@@ -1134,6 +1159,9 @@ function go(){if(S.started)return;S.started=true;$('start').hidden=true;audioOn(
 window.addEventListener('resize',resize);
 if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);
 $('goBtn').addEventListener('click',go);
+$('startPrivacy').addEventListener('click',openPrivacy);
+$('menuPrivacy').addEventListener('click',openPrivacy);
+$('privacyClose').addEventListener('click',closePrivacy);
 $('upBtn').addEventListener('click',()=>{if(S.started)openSheet('panel')});
 $('mapBtn').addEventListener('click',()=>{if(S.started)openSheet('maps')});
 $('menuBtn').addEventListener('click',()=>{if(S.started)openSheet('menu')});
@@ -1151,7 +1179,8 @@ $('langSel').addEventListener('change',e=>setLang(e.target.value));$('langSel2')
 $('resetBtn').addEventListener('click',()=>{if(!resetArmed){resetArmed=true;$('resetBtn').textContent=tr('restart2');return}
   S.pl[S.cur]=newPS();enterPlaza(S.cur);save();closeSheet();curAdvice=advice()});
 window.addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;
-  if(!S.started){if(k==='Enter')go();return}
+  if(sheet==='privacy'){if(k==='Escape')closePrivacy();return}
+  if(!S.started){if(k==='Enter'&&e.target.tagName!=='A'&&e.target.tagName!=='SELECT')go();return}
   if(k==='Escape'){back();return}
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','d','w','s'].indexOf(k)>=0&&e.target.tagName!=='SELECT'){keys[k]=true;if(k.indexOf('Arrow')===0)e.preventDefault()}});
 window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
