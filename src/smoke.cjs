@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -11,7 +11,13 @@ const document={getElementById(id){return elements[id]??=elt(id)},createElement:
 for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)document.getElementById(id).appendChild(elt('option'))}
 let saves={};const context={console,document,window:null,localStorage:{getItem:k=>saves[k]||null,setItem:(k,v)=>{saves[k]=v}},navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};context.window=context;
 vm.runInNewContext(testCode,context);const t=context.test;
-assert(t,'test harness initialized');t.go();
+assert(t,'test harness initialized');
+const $=id=>document.getElementById(id);
+t.openPrivacy();assert.equal($('start').hidden,true);assert.equal($('privacy').hidden,false);
+assert.equal(context.ShineTuneBack(),true);assert.equal($('privacy').hidden,true);assert.equal($('start').hidden,false);
+t.go();t.openSheet('menu');t.openPrivacy();assert.equal($('menu').hidden,true);
+assert.equal(context.ShineTuneBack(),true);assert.equal($('menu').hidden,false);assert.equal($('privacy').hidden,true);t.closeSheet();
+console.log('PASS: policy opens from start and menu, Android back returns to correct screen');
 assert.equal(t.advice().step,1);
 for(const [w,h] of [[320,720],[360,800],[390,844],[430,932],[1000,750]]){
   screenW=w;screenH=h;drawnText=[];t.resize();t.draw();

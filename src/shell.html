@@ -95,6 +95,12 @@ button:hover:not(:disabled){filter:brightness(1.05)}
   #hint{font-size:.88rem;max-width:100%;padding:7px 12px}
   #step{font-size:.7rem}.card{padding:15px}
 }
+/* Privacy policy: available before starting and from the pause menu. */
+.privacyLink{display:inline-block;margin-top:12px;color:#ffe3a4;font-size:.95rem;text-decoration:underline;pointer-events:auto}
+#privacy .card{display:flex;flex-direction:column;gap:10px;height:min(80dvh,720px);max-height:90%;width:min(94%,36rem)}
+#privacy .card h2{margin:0}
+#privacyFrame{flex:1;min-height:0;width:100%;border:0;border-radius:10px;background:#fbf7ec}
+#privacyClose{align-self:flex-end}
 </style>
 
 <div id="wrap">
@@ -127,6 +133,7 @@ button:hover:not(:disabled){filter:brightness(1.05)}
       <p id="offlineNote" class="offline" hidden></p>
       <div class="langrow"><label for="langSel" id="sLang"></label><select id="langSel"></select></div>
       <button id="goBtn" type="button" class="go"></button>
+      <div><a id="startPrivacy" class="privacyLink" href="privacy.html">Privacy policy</a></div>
     </div>
   </div>
 
@@ -160,9 +167,17 @@ button:hover:not(:disabled){filter:brightness(1.05)}
         <button id="resetBtn" type="button" class="ghost"></button>
         <button id="resumeBtn" type="button"></button>
       </div>
+      <a id="menuPrivacy" class="privacyLink" href="privacy.html">Privacy policy</a>
     </div>
   </div>
 
+  <div id="privacy" class="sheet" role="dialog" aria-modal="true" aria-labelledby="privacyTitle" hidden>
+    <div class="card">
+      <h2 id="privacyTitle">Privacy policy</h2>
+      <iframe id="privacyFrame" title="Privacy policy" src="privacy.html" loading="lazy"></iframe>
+      <button id="privacyClose" type="button">Close</button>
+    </div>
+  </div>
 </div>
 
 <script>

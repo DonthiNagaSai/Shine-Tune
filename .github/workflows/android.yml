@@ -1,14 +1,14 @@
-name: Build Android APK
+name: Build Android APK and App Bundle
 
-# Builds an installable debug APK from the Capacitor shell.
-# Download it from the run's "Artifacts" section, copy it to an Android phone
-# and open it (you may need to allow installing from unknown sources).
+# Builds a debug APK and an unsigned release AAB from the Capacitor shell.
+# The release bundle must be signed with the developer's upload key before Play submission.
 
 on:
   push:
     branches: [main, sai]
     paths:
       - 'index.html'
+      - 'privacy.html'
       - 'src/**'
       - 'app/**'
       - '.github/workflows/android.yml'
@@ -47,14 +47,16 @@ jobs:
       - name: Install the Android platform
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
-      - name: Build the debug APK
+      - name: Run game smoke tests
+        run: node src/smoke.cjs
+
+      - name: Build debug APK and unsigned release bundle
         working-directory: app/android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug bundleRelease
 
-      - name: Name the APK
+      - name: Name the artifacts
         id: name
         run: |
           echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
@@ -63,5 +65,22 @@ jobs:
         with:
           name: shine-and-tune-debug-${{ steps.name.outputs.sha }}
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Verify the release bundle includes the offline privacy policy
+        run: |
+          bundle=app/android/app/build/outputs/bundle/release/app-release.aab
+          jar tf "$bundle" > "$RUNNER_TEMP/bundle-entries.txt"
+          grep -Fx 'base/assets/public/privacy.html' "$RUNNER_TEMP/bundle-entries.txt"
+          grep -Fx 'base/manifest/AndroidManifest.xml' "$RUNNER_TEMP/bundle-entries.txt"
+          if grep -E '\.so$' "$RUNNER_TEMP/bundle-entries.txt"; then
+            echo "Native libraries present; verify 16 KB page-size compatibility before release."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shine-and-tune-release-unsigned-${{ steps.name.outputs.sha }}
+          path: app/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
