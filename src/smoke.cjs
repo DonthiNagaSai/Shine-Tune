@@ -197,7 +197,7 @@ console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,
 /* ---------- daily objectives and achievements ---------- */
 for(const lang of Object.keys(t.T))
   for(const k of ['daily','ach','objDone','achDone','o_serve','o_earn','o_vip','o_buy',
-                  'a_firstPlaza','a_served100','a_perfect','a_allPlazas'])
+                  'a_firstPlaza','a_served100','a_perfect','a_allPlazas','o_vip1'])
     assert(t.T[lang][k],'missing '+k+' in '+lang);
 t.enterPlaza(0);
 {const ps=t.getPS();
