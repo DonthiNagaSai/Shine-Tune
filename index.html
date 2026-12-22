@@ -423,8 +423,54 @@ function enterPlaza(i){
   for(const d of depots)piles['dep'+d.s]=depotLive(d.s)?Array(5).fill(d.s):[];
   const start=lau?[4,12.6]:[shops[0].bx+1,shops[0].by+(shops[0].kind==='car'?3.6:3.2)];
   player.x=cam.x=start[0];player.y=cam.y=start[1];viewSnap=true;sceneDirty=true;player.stack=[];earnAcc=0;earnT=0;
-  if(!SIM){setMoney(false);if(!Object.keys(PS.b).length&&PS.coins===0)seedScene();document.body.style.background=PZ.pal[0]}
+  if(!SIM){setMoney(false);
+    /* resume what was running here; only seed a brand-new plaza */
+    const resumed=restoreLive(PS.live);
+    if(!resumed&&!Object.keys(PS.b).length&&PS.coins===0)seedScene();
+    document.body.style.background=PZ.pal[0]}
 }
+/* ---------- live plaza state ----------
+   Coins, purchases and upgrades live in PS and were saved. Everything that was
+   actually moving was not: laundry waiting in the hampers, a washer part-way
+   through its cycle, what the player was carrying, the customers already in the
+   queue. enterPlaza() rebuilds all of it from scratch, so closing the game threw
+   it away. Capture it beside PS so a plaza resumes where it stopped, whether the
+   player switched plazas or closed the app.
+
+   Customers hold a reference back to their shop, so they are flattened to plain
+   values here and rehydrated onto a fresh customer on the way back in. Anything
+   this does not recognise is ignored rather than trusted: a save written by an
+   older build, or a half-written one, must not stop the plaza from loading. */
+const LIVE_V=1;
+function serCust(c){const o={};
+  for(const k in c){if(k==='sp'||k==='path')continue;const v=c[k];
+    if(v===null||typeof v!=='object')o[k]=v}
+  return o}
+function liveState(){
+  if(SIM||!shops.length)return null;
+  return{v:LIVE_V,tank:tank.w,dry:tank.dryT,px:player.x,py:player.y,stack:player.stack.slice(),
+    washers:washers.map(w=>({q:w.q.slice(),inq:w.inq.slice(),t:w.t,run:w.run,idle:w.idle})),
+    piles:Object.fromEntries(Object.keys(piles).map(k=>[k,piles[k].slice()])),
+    shops:shops.map(sp=>({t:sp.t,o:sp.o,q:sp.q.map(serCust),
+      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))}))}}
+function restoreLive(L){
+  if(!L||L.v!==LIVE_V)return false;
+  try{
+    if(typeof L.tank==='number')tank.w=Math.max(0,Math.min(tankCap(),L.tank));
+    if(typeof L.dry==='number')tank.dryT=L.dry;
+    if(Array.isArray(L.stack))player.stack=L.stack.filter(s=>typeof s==='string').slice(0,carryCap());
+    if(typeof L.px==='number'&&typeof L.py==='number'){player.x=cam.x=L.px;player.y=cam.y=L.py}
+    (L.washers||[]).forEach((w,i)=>{const t=washers[i];if(!t||!w)return;
+      t.q=Array.isArray(w.q)?w.q.slice():[];t.inq=Array.isArray(w.inq)?w.inq.slice():[];
+      t.t=+w.t||0;t.run=!!w.run;t.idle=+w.idle||0});
+    for(const k in(L.piles||{}))if(Array.isArray(piles[k])&&Array.isArray(L.piles[k]))piles[k]=L.piles[k].slice();
+    (L.shops||[]).forEach(s=>{const sp=shops.find(x=>x.t===s.t&&x.o===s.o);if(!sp)return;
+      sp.q=(s.q||[]).map(c=>Object.assign(mkCust(sp),c,{sp,path:null}));
+      (s.st||[]).forEach((st,k)=>{const d=sp.st[k];if(!d||!st)return;
+        d.c=st.c?Object.assign(mkCust(sp),st.c,{sp,path:null}):null;
+        d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
+    return true
+  }catch(e){return false}}
 function seedScene(){
   if(lau){for(let i=0;i<2;i++){const c=mkCust(lau),s=lqSlot(i);c.x=s[0];c.y=s[1];c.arr=true;c.dropped=true;c.need=2;lau.q.push(c);piles.hamper.push('dirtyBag','dirtyBag')}}
   else{const sp=shops[0];for(let i=0;i<2;i++)sp.q.push(mkCust(sp))}}
@@ -520,7 +566,7 @@ function autonomousRate(){
   return total*(water>pumpRate()?pumpRate()/water:1)*.30;
 }
 function saveData(){
-  if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();S.last=Date.now()}
+  if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();PS.live=liveState();S.last=Date.now()}
   return {cur:S.cur,maxP:S.maxP,lang:S.lang,snd:S.snd,mus:S.mus,pl:S.pl,last:S.last,seen:S.seen,zoom:S.zoom,guide:S.guide,map:S.map,outfit:S.outfit,decor:S.decor};
 }
 function save(){if(SIM)return;try{localStorage.setItem(KEY,JSON.stringify(saveData()))}catch(e){}}

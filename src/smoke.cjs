@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -74,3 +74,28 @@ assert(/box-sizing:\s*border-box/.test(rootRule),
   'the :root safe-area rule must be border-box, or the page outgrows the screen');
 assert(/html,body\{[^}]*height:100%/.test(built),'html and body still fill the screen');
 console.log('PASS: built page keeps the safe-area padding inside the screen');
+
+/* ---------- live plaza state survives a save ----------
+   Coins were saved but the moving parts were not, so reopening the game threw
+   away the laundry in the hampers, a washer mid-cycle and everyone queueing. */
+t.enterPlaza(0);
+const w0=t.getWashers2()[0];
+w0.inq.push('dirtyBag','dirtyBag');w0.t=2.5;w0.run=true;
+t.getPiles().hamper.push('dirtyBag');
+t.player.stack=['cleanBag'];
+t.tank.w=11.5;
+const snap=t.liveState();
+assert(snap&&snap.v===1,'live state captured');
+assert.equal(snap.washers[0].t,2.5,'washer progress captured');
+assert.equal(snap.washers[0].inq.length,2,'washer queue captured');
+assert(snap.shops.length,'shop queues captured');
+t.enterPlaza(0);                       /* rebuilds everything from scratch */
+assert.equal(t.getWashers2()[0].t,0,'a fresh plaza really is empty');
+assert(t.restoreLive(snap),'live state restores');
+assert.equal(t.getWashers2()[0].t,2.5,'washer progress came back');
+assert.equal(t.getWashers2()[0].inq.length,2,'washer queue came back');
+assert.equal(t.player.stack.length,1,'carried items came back');
+assert.equal(t.tank.w,11.5,'water level came back');
+assert.equal(t.restoreLive(null),false,'a save with no live block is ignored');
+assert.equal(t.restoreLive({v:999}),false,'a live block from another build is ignored');
+console.log('PASS: plaza resumes where it stopped, and older saves still load');
