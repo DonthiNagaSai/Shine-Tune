@@ -2,11 +2,11 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
-const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){this[k]=fn},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
+const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){(this['_h'+k]??=[]).push(fn);this[k]=fn},fire(k,ev){for(const f of (this['_h'+k]||[]))f(ev)},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
 const document={getElementById(id){return elements[id]??=elt(id)},createElement:elt,createTextNode:s=>s,body:elt('body'),documentElement:elt('html'),addEventListener(){}};
 for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)document.getElementById(id).appendChild(elt('option'))}
 let saves={};const context={console,document,window:null,localStorage:{getItem:k=>saves[k]||null,setItem:(k,v)=>{saves[k]=v}},navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};context.window=context;
@@ -43,3 +43,20 @@ t.openSheet('panel');t.closeSheet();t.changeZoom(-.15);assert.equal(t.S.zoom,.85
 for(let i=0;i<6;i++){t.enterPlaza(i);let ps=t.getPS();for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});t.enterPlaza(i);for(let n=0;n<1200;n++){t.update(.05);if(n%100===0)t.draw()}assert(Number.isFinite(t.autonomousRate()));t.openSheet('panel');t.closeSheet();console.log('PASS: fully staffed plaza',i+1,'shops',t.getShops().length,'offline rate',t.autonomousRate().toFixed(2))}
 const sp=t.getShops()[0];let ps=t.getPS();ps.time=5*180;const before=sp.cash;t.pay(sp,100,{vip:true,waited:0});assert.equal(t.eventMult(),1.5);assert(sp.cash-before>225);assert(ps.tips>0);
 console.log('PASS: VIP tips and weekend multiplier');
+
+/* ---------- touch stick ----------
+   These guard the bug where the drag vector was normalised, so any push past an
+   8px deadzone ran at full speed and a small thumb move sent the player flying. */
+const cv=$('game'),pev=(id,x,y)=>({pointerId:id,clientX:x,clientY:y,preventDefault(){}});
+const dragFor=(px,seconds)=>{t.player.x=20;t.player.y=12;
+  cv.fire('pointerdown',pev(1,200,400));cv.fire('pointermove',pev(1,200+px,400));
+  const x0=t.player.x,y0=t.player.y;for(let i=0;i<seconds*20;i++)t.update(.05);
+  const d=Math.hypot(t.player.x-x0,t.player.y-y0);cv.fire('pointerup',pev(1,200+px,400));return d};
+assert.equal(dragFor(6,1),0,'inside the deadzone the player holds still');
+const near=dragFor(20,1),mid=dragFor(40,1),far=dragFor(90,1);
+assert(near>0,'a small push still walks');
+assert(near<mid&&mid<far,'speed rises with how far the stick is pushed');
+assert.equal(far,dragFor(300,1),'past full throw the speed stops rising');
+assert(near<far*.6,'a small push is clearly slower than a full one');
+assert.equal(t.joyThrottle(0),0);assert.equal(t.joyThrottle(1000),1);
+console.log('PASS: touch stick is analogue -',[near,mid,far].map(v=>v.toFixed(2)).join(' < '));

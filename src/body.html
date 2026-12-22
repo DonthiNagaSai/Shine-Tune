@@ -406,11 +406,19 @@ function buyPad(p){
 
 /* ---------- update ---------- */
 const keys={};let joy=null;
-function inputDir(){let sx=0,sy=0;
+/* Touch stick throttle. Nothing happens inside JOY_DEAD, so a resting thumb does not
+   twitch the player; past it the speed scales with how far the stick is pushed and
+   reaches full pace at JOY_FULL. JOY_MIN keeps the smallest useful push walking rather
+   than crawling. Without this the drag vector was normalised and every push, however
+   small, ran at full speed. Distances are CSS pixels from where the finger landed. */
+const JOY_DEAD=12,JOY_FULL=56,JOY_MIN=.28;
+function joyThrottle(m){return m<=JOY_DEAD?0:JOY_MIN+(1-JOY_MIN)*Math.min(1,(m-JOY_DEAD)/(JOY_FULL-JOY_DEAD))}
+function inputDir(){let sx=0,sy=0,th=1;
   if(keys.ArrowLeft||keys.a)sx-=1;if(keys.ArrowRight||keys.d)sx+=1;if(keys.ArrowUp||keys.w)sy-=1;if(keys.ArrowDown||keys.s)sy+=1;
-  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy;if(Math.hypot(dx,dy)>8){sx=dx;sy=dy}}
+  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,jt=joyThrottle(Math.hypot(dx,dy));
+    if(jt>0){sx=dx;sy=dy;th=jt}}
   if(!sx&&!sy)return null;const m=Math.hypot(sx,sy);sx/=m;sy/=m;
-  let wx=sx+sy*1.15,wy=sy*1.15-sx;const wm=Math.hypot(wx,wy);return[wx/wm,wy/wm]}
+  let wx=sx+sy*1.15,wy=sy*1.15-sx;const wm=Math.hypot(wx,wy);return[wx/wm,wy/wm,th]}
 function allCust(){const a=outs.slice();for(const sp of shops){for(const c of sp.q)a.push(c);for(const st of sp.st)if(st.c)a.push(st.c)}return a}
 function drive(c,pts,sp,dt){while(c.seg<pts.length){const p=pts[c.seg],d=D(c.x,c.y,p[0],p[1]);
   if(d>.01)c.ax=Math.abs(p[0]-c.x)>Math.abs(p[1]-c.y)?'x':'y';
@@ -508,7 +516,7 @@ function simBot(){
 
 function playerUpdate(dt){
   const dir=inputDir();
-  if(dir){player.x+=dir[0]*pSpeed()*dt;player.y+=dir[1]*pSpeed()*dt;player.wt+=dt;player.still=0;player.moving=true}
+  if(dir){const sp=pSpeed()*dir[2];player.x+=dir[0]*sp*dt;player.y+=dir[1]*sp*dt;player.wt+=dt*dir[2];player.still=0;player.moving=true}
   else{player.still+=dt;player.moving=false}
   collide(player);cam.x+=(player.x-cam.x)*Math.min(1,dt*6);cam.y+=(player.y-cam.y)*Math.min(1,dt*6);
   xferT-=dt;
@@ -1039,10 +1047,12 @@ function draw(dt=.033){
     if(S.guide||tut||a.k==='h_dog'||a.k==='h_stock'||a.k==='h_station')badge(a.x,a.y,a.k==='h_dog'||a.k==='h_stock'?'#ff6f59':'#2a2740','!')}
   if(S.started){for(const sp of shops)if(sp.cash>=price(sp)*6){const c=cashAt(sp);badge(c[0],c[1],'#2a2740','coin')}
     for(const p of vp)if(PS.coins>=p.cost-(PS.pp[p.id]||0))badge(p.x,p.y,'#2f9f6f','+')}
-  if(joy){ctx.beginPath();ctx.arc(joy.ox,joy.oy,38,0,6.2832);ctx.fillStyle='rgba(42,39,64,.18)';ctx.fill();
+  if(joy){ctx.beginPath();ctx.arc(joy.ox,joy.oy,JOY_FULL,0,6.2832);ctx.fillStyle='rgba(42,39,64,.18)';ctx.fill();
     ctx.strokeStyle='rgba(255,245,225,.7)';ctx.lineWidth=2;ctx.stroke();
-    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy)||1,k=Math.min(m,38)/m;
-    ctx.beginPath();ctx.arc(joy.ox+dx*k,joy.oy+dy*k,16,0,6.2832);ctx.fillStyle='rgba(255,245,225,.85)';ctx.fill()}
+    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy)||1,k=Math.min(m,JOY_FULL)/m;
+    /* knob brightens as the throttle opens, so the ring reads as a speed dial */
+    ctx.beginPath();ctx.arc(joy.ox+dx*k,joy.oy+dy*k,16,0,6.2832);
+    ctx.fillStyle='rgba(255,245,225,'+(.5+.35*joyThrottle(m)).toFixed(3)+')';ctx.fill()}
 }
 
 /* ---------- shell ---------- */
