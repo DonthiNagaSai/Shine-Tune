@@ -335,7 +335,15 @@ function buildSeq(){
   it.sort((a,b)=>a.t-b.t);
   const last=S.cur===PLAZAS.length-1;
   it.push({id:'next',x:lau?6.5:16,y:20.4,lab:last?'trophy':'next'});
-  const n1=it.length-1;it.forEach((p,i)=>{p.cost=PS.padCosts[p.id]??nice(PZ.pm*shape(30*Math.pow(600,i/n1)));p.cost=Math.max(p.cost,PS.pp[p.id]||0);PS.padCosts[p.id]=p.cost});
+  /* The opening plots are discounted on a ramp that is gone by the sixth, so a
+     new player reaches their first hire while still learning the loop. A bot
+     plays the first minute perfectly and never felt the pinch; a person walking
+     the plaza for the first time does. Everything past the ramp is untouched,
+     which leaves the plaza's overall length where it was calibrated.
+     Already-bought plots keep the price they were quoted, from padCosts. */
+  const n1=it.length-1,EARLY_N=5,EARLY_OFF=.45;
+  const earlyMul=i=>i<EARLY_N?1-EARLY_OFF*(1-i/EARLY_N):1;
+  it.forEach((p,i)=>{p.cost=PS.padCosts[p.id]??nice(PZ.pm*shape(30*Math.pow(600,i/n1))*earlyMul(i));p.cost=Math.max(p.cost,PS.pp[p.id]||0);PS.padCosts[p.id]=p.cost});
   return it}
 function buildUpg(){
   const u=[{id:'carry',sec:'you',n:5,base:40,r:2.8},{id:'speed',sec:'you',n:4,base:60,r:3}];

@@ -182,3 +182,14 @@ t.S.lang='te';t.applyLang();
 assert.equal($('lReplay').textContent,t.T.te.replay,'and its label follows the language');
 t.S.lang='en';t.applyLang();t.closeSheet();t.S.tut=false;
 console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,'vs',noTut+')');
+
+/* ---------- the opening is cheaper, the plaza is not shorter ----------
+   A bot plays the first minute perfectly and never felt the opening costs; a
+   person learning the loop does. The first five plots are discounted on a ramp
+   that is gone by the sixth, so the calibrated length has to hold. */
+{const hours=[];
+ for(let i=0;i<6;i++){const r=context.window.__paceSim(i,null,14,null);
+   assert(r.done,'plaza '+(i+1)+' still completes');
+   hours.push(+r.hours.toFixed(2))}
+ assert(hours.every(h=>h>=4.5&&h<=6.5),'every plaza still runs 5-6 hours: '+hours.join(' / '));
+ console.log('PASS: plazas still run to length after the opening discount -',hours.join(' / '));}
