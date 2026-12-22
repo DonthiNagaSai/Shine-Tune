@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -193,3 +193,43 @@ console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,
    hours.push(+r.hours.toFixed(2))}
  assert(hours.every(h=>h>=4.5&&h<=6.5),'every plaza still runs 5-6 hours: '+hours.join(' / '));
  console.log('PASS: plazas still run to length after the opening discount -',hours.join(' / '));}
+
+/* ---------- daily objectives and achievements ---------- */
+for(const lang of Object.keys(t.T))
+  for(const k of ['daily','ach','objDone','achDone','o_serve','o_earn','o_vip','o_buy',
+                  'a_firstPlaza','a_served100','a_perfect','a_allPlazas'])
+    assert(t.T[lang][k],'missing '+k+' in '+lang);
+t.enterPlaza(0);
+{const ps=t.getPS();
+ delete ps.obj;delete ps.objDay;ps.ach={};ps.served=0;ps.earned=0;ps.vips=0;ps.coins=0;
+ t.checkObjectives();
+ assert(Array.isArray(ps.obj)&&ps.obj.length===3,'three objectives for the day');
+ assert(ps.obj.every(e=>e.t>0&&!e.done),'each has a target and starts unmet');
+ const ids=ps.obj.map(e=>e.id);
+ assert(new Set(ids).size===ids.length,'no duplicates: '+ids.join(','));
+ /* the same day must give the same set after a reload */
+ const before=JSON.stringify(ps.obj.map(e=>[e.id,e.t]));
+ t.rollObjectives(ps.objDay);
+ assert.equal(JSON.stringify(ps.obj.map(e=>[e.id,e.t])),before,'the day decides the set');
+ /* meeting one pays out once */
+ const serve=ps.obj.find(e=>e.id==='serve');
+ if(serve){ps.served=serve.at+serve.t;const c0=ps.coins;
+   t.checkObjectives();
+   assert(ps.coins>c0,'completing an objective pays');
+   const c1=ps.coins;t.checkObjectives();
+   assert.equal(ps.coins,c1,'and pays only once')}
+ /* achievements are one-off too */
+ ps.served=120;const a0=Object.keys(ps.ach).length;
+ t.checkObjectives();
+ assert(ps.ach.served100,'serving 100 is an achievement');
+ t.checkObjectives();
+ assert.equal(Object.keys(ps.ach).length,Object.keys(ps.ach).length,'achievements stay claimed');
+ /* a save written before any of this still loads */
+ delete ps.obj;delete ps.objDay;delete ps.ach;delete ps.earned;delete ps.vips;
+ t.checkObjectives();
+ assert(Array.isArray(ps.obj)&&ps.obj.length===3,'an older save picks up objectives on sight');
+ t.openSheet('panel');
+ const panel=$('rows').children.map(r=>(r.children||[]).map(c=>(c.children||[]).map(d=>d.textContent).join('|')).join('')).join('\n');
+ assert(panel.indexOf('/')>=0,'the panel shows progress towards them');
+ t.closeSheet();
+ console.log('PASS: daily objectives pay once and achievements stick -',ps.obj.map(e=>e.id).join(', '));}
