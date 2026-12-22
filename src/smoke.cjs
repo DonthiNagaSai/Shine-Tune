@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -80,6 +80,7 @@ console.log('PASS: built page keeps the safe-area padding inside the screen');
    away the laundry in the hampers, a washer mid-cycle and everyone queueing. */
 t.enterPlaza(0);
 const w0=t.getWashers2()[0];
+w0.q.length=0;w0.inq.length=0;                 /* start from a known washer */
 w0.inq.push('dirtyBag','dirtyBag');w0.t=2.5;w0.run=true;
 t.getPiles().hamper.push('dirtyBag');
 t.player.stack=['cleanBag'];
@@ -89,8 +90,9 @@ assert(snap&&snap.v===1,'live state captured');
 assert.equal(snap.washers[0].t,2.5,'washer progress captured');
 assert.equal(snap.washers[0].inq.length,2,'washer queue captured');
 assert(snap.shops.length,'shop queues captured');
-t.enterPlaza(0);                       /* rebuilds everything from scratch */
-assert.equal(t.getWashers2()[0].t,0,'a fresh plaza really is empty');
+delete t.getPS().live;                 /* so entering really does start over */
+t.enterPlaza(0);
+assert.equal(t.getWashers2()[0].t,0,'a plaza with nothing stored starts empty');
 assert(t.restoreLive(snap),'live state restores');
 assert.equal(t.getWashers2()[0].t,2.5,'washer progress came back');
 assert.equal(t.getWashers2()[0].inq.length,2,'washer queue came back');
@@ -99,3 +101,24 @@ assert.equal(t.tank.w,11.5,'water level came back');
 assert.equal(t.restoreLive(null),false,'a save with no live block is ignored');
 assert.equal(t.restoreLive({v:999}),false,'a live block from another build is ignored');
 console.log('PASS: plaza resumes where it stopped, and older saves still load');
+
+/* ---------- the tank is shared fairly ----------
+   Washers are updated before the other shops, so on a short tank they used to
+   take the water first and a car wash could sit blocked almost indefinitely. */
+t.enterPlaza(0);
+{const ps=t.getPS();
+ /* start level: price upgrades differ per shop and would skew the comparison */
+ ps.u={};delete ps.live;ps.tips=0;
+ for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}
+ Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});
+ t.enterPlaza(0);
+ for(const sp of t.getShops())sp.cash=0;
+ const users=t.waterUsers();
+ assert(users.length>=2,'plaza 1 has several water users');
+ t.tank.w=4;                                   /* starve it */
+ for(let n=0;n<9000;n++)t.update(.05);
+ const earned=t.getShops().filter(sp=>users.indexOf(sp.t)>=0).map(sp=>sp.cash);
+ assert(earned.every(v=>v>0),'every water user earned something');
+ const lo=Math.min(...earned),hi=Math.max(...earned);
+ assert(lo>hi*.6,'no water user is starved by another: '+earned.join(' / '));
+ console.log('PASS: water is shared on a short tank -',earned.join(' / '));}

@@ -162,6 +162,26 @@ const carryCap=()=>4+2*lvl('carry'),pSpeed=()=>4.3+.5*lvl('speed');
 const sCap=h=>3+lvl('scarry')+(h?lvl('crewCap-'+h.id):0),sSpeed=h=>2.7+.5*lvl('sspeed')+(h?.id?.startsWith('ghost')?0:.45*lvl('crewSpeed-'+(h?.id||'')));
 const loadCap=()=>2+lvl('Lload'),washTime=()=>5*Math.pow(.8,lvl('Lwspeed'));
 const tankCap=()=>20+15*lvl('tank'),pumpRate=()=>.8+.7*lvl('pump');
+/* ---------- fair share of the tank ----------
+   Every water user draws from one tank, and the washers are updated before the
+   other shops, so when water ran short the washers took it first and a car wash
+   or salon could sit blocked for as long as laundry kept arriving. Each water
+   user now takes a turn: whoever holds the turn may always draw, and the others
+   only while the tank is comfortably full. The turn passes as soon as its holder
+   draws, and on a timer as well, so an idle shop never holds the rest up. */
+let waterTurn=0,waterT=0;
+const WATER_SHARE=.35,WATER_TURN_S=2;
+function waterUsers(){const u=[];
+  if(lau&&lau.n)u.push('L');
+  for(const sp of shops){if(sp.t==='L'||!sp.n)continue;if(SHOPS[sp.t].w)u.push(sp.t)}
+  return u}
+function mayDraw(who,need){
+  if(tank.w<need)return false;
+  const u=waterUsers();if(u.length<2)return true;
+  if(u[waterTurn%u.length]===who)return true;
+  return tank.w-need>=tankCap()*WATER_SHARE}
+function tookWater(who){const u=waterUsers();if(u.length<2)return;
+  if(u[waterTurn%u.length]===who)waterTurn=(waterTurn+1)%u.length}
 const svcTime=sp=>SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'));
 const price=sp=>Math.round(PZ.pm*SHOPS[sp.t].p*Math.pow(1.38,lvl(sp.t+'price')));
 const nice=c=>{if(c<100)return Math.max(5,Math.round(c/5)*5);const m=Math.pow(10,Math.floor(Math.log10(c))-1);return Math.round(c/m)*m};
@@ -482,12 +502,13 @@ function update(dt){
     simF=.65/Math.max(1,n);simBot()}
   else playerUpdate(dt);
   tank.w=Math.min(tankCap(),tank.w+pumpRate()*dt);if(tank.dryT>0)tank.dryT-=dt;
+  waterT+=dt;if(waterT>=WATER_TURN_S){waterT=0;const u=waterUsers();if(u.length>1)waterTurn=(waterTurn+1)%u.length}
   /* washers */
   if(lau)for(let i=0;i<lau.n;i++){const w=washers[i],out='wout'+i;
     if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
     else{while(w.q.length<loadCap()&&w.inq.length){w.q.push(w.inq.shift());fly(w.q[w.q.length-1],LWX(i)-.8,8.0,.5,LWX(i),8.0,.6)}
       if(w.q.length){w.idle+=dt;if((w.q.length>=loadCap()||w.idle>.6)&&piles[out].length<24){
-        if(tank.w>=w.q.length){tank.w-=w.q.length;w.run=true;w.t=0}else tank.dryT=1.5}}}}
+        if(mayDraw('L',w.q.length)){tank.w-=w.q.length;tookWater('L');w.run=true;w.t=0}else tank.dryT=1.5}}}}
   /* depots refill */
   for(const d of depots){if(!depotLive(d.s))continue;d.t-=dt;if(d.t<=0){d.t=.4;const k='dep'+d.s;if(piles[k].length<14)piles[k].push(d.s)}}
   for(const sp of shops)sp.t==='L'?updLaundry(sp,dt):updShop(sp,dt);
@@ -537,9 +558,9 @@ function updShop(sp,dt){
     const hired=has('h'+sp.t+k),pd=padAt(sp,k),f=sf(hired,pd[0],pd[1],'h'+sp.t+k);
     if(!st.busy){
       if(S0.in&&!piles['rack'+sp.o].length){if(!stockWarn)stockWarn=sp;continue}
-      if(S0.w&&tank.w<S0.w){tank.dryT=1.5;continue}
+      if(S0.w&&!mayDraw(sp.t,S0.w)){tank.dryT=1.5;continue}
       if(f<=0)continue;
-      if(S0.in)piles['rack'+sp.o].pop();if(S0.w)tank.w-=S0.w;
+      if(S0.in)piles['rack'+sp.o].pop();if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
       st.busy=true;st.prog=0;
       if(c.pet){c.pet.st='table';c.pet.sp=sp;c.pet.k=k}
       st.run=!SIM&&!hired&&!!c.pet&&Math.random()<.22;
