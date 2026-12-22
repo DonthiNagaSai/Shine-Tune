@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -144,3 +144,41 @@ assert(/%/.test(mrows),'the sheet shows a percentage for a visited plaza');
 assert(mrows.indexOf(t.T.en.unlockReq.replace('{0}','1'))>=0,'and says what unlocks a locked one');
 t.closeSheet();
 console.log('PASS: plazas sheet shows progress and what unlocks each one -',pct0+'% on plaza 1');
+
+/* ---------- idle shops say why, and the walkthrough can be replayed ---------- */
+for(const lang of Object.keys(t.T))
+  for(const k of ['h_water','h_bin','replay','unlockReq','pctBuilt'])
+    assert(t.T[lang][k],'missing '+k+' in '+lang);
+t.enterPlaza(0);
+{const ps=t.getPS();ps.u={};delete ps.live;
+ for(const sp of t.getShops())if(sp.t!=='L'){ps.b['o'+sp.t]=1;
+   for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}
+ Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});
+ t.enterPlaza(0);
+ let sawWater=false,seen={};
+ for(let n=0;n<900&&!sawWater;n++){
+   t.tank.w=0;                                  /* hold it dry; the pump refills every tick */
+   t.player.stack.length=0;                     /* keep the louder hints out of the way */
+   t.getPS().coins=0;                           /* or 'you can afford something' wins */
+   for(const sp of t.getShops())sp.cash=0;
+   /* Stock the racks. A shop short of towels is blocked on stock, not water, and
+      says so already; the water hint is for a shop that has its supplies and
+      still cannot start. */
+   for(const k in t.getPiles())if(k.indexOf('rack')===0)
+     while(t.getPiles()[k].length<4)t.getPiles()[k].push('cleanTowel');
+   t.update(.05);
+   const a=t.advice();seen[a.k]=(seen[a.k]||0)+1;
+   if(a.k==='h_water')sawWater=true}
+ assert(sawWater,'a dry tank is explained rather than left a mystery; saw '+JSON.stringify(seen));
+ console.log('PASS: an idle shop says it is waiting for water');}
+/* replaying the walkthrough */
+t.S.tut=false;t.getPS().coins=5000;t.getPS().b.cash=1;t.recalc();
+const noTut=t.advice().step;
+t.S.tut=true;const withTut=t.advice().step;
+assert(withTut!==undefined,'replay brings the numbered steps back');
+t.openSheet('menu');t.renderMenu();
+assert.equal($('replayBtn').textContent,t.T.en.on,'the menu shows it is on');
+t.S.lang='te';t.applyLang();
+assert.equal($('lReplay').textContent,t.T.te.replay,'and its label follows the language');
+t.S.lang='en';t.applyLang();t.closeSheet();t.S.tut=false;
+console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,'vs',noTut+')');
