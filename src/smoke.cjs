@@ -2,11 +2,11 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
-const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){this[k]=fn},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
+const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){(this['_h'+k]??=[]).push(fn);this[k]=fn},fire(k,ev){for(const f of (this['_h'+k]||[]))f(ev)},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
 const document={getElementById(id){return elements[id]??=elt(id)},createElement:elt,createTextNode:s=>s,body:elt('body'),documentElement:elt('html'),addEventListener(){}};
 for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)document.getElementById(id).appendChild(elt('option'))}
 let saves={};const context={console,document,window:null,localStorage:{getItem:k=>saves[k]||null,setItem:(k,v)=>{saves[k]=v}},navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};context.window=context;
@@ -43,3 +43,193 @@ t.openSheet('panel');t.closeSheet();t.changeZoom(-.15);assert.equal(t.S.zoom,.85
 for(let i=0;i<6;i++){t.enterPlaza(i);let ps=t.getPS();for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});t.enterPlaza(i);for(let n=0;n<1200;n++){t.update(.05);if(n%100===0)t.draw()}assert(Number.isFinite(t.autonomousRate()));t.openSheet('panel');t.closeSheet();console.log('PASS: fully staffed plaza',i+1,'shops',t.getShops().length,'offline rate',t.autonomousRate().toFixed(2))}
 const sp=t.getShops()[0];let ps=t.getPS();ps.time=5*180;const before=sp.cash;t.pay(sp,100,{vip:true,waited:0});assert.equal(t.eventMult(),1.5);assert(sp.cash-before>225);assert(ps.tips>0);
 console.log('PASS: VIP tips and weekend multiplier');
+
+/* ---------- touch stick ----------
+   These guard the bug where the drag vector was normalised, so any push past an
+   8px deadzone ran at full speed and a small thumb move sent the player flying. */
+const cv=$('game'),pev=(id,x,y)=>({pointerId:id,clientX:x,clientY:y,preventDefault(){}});
+const dragFor=(px,seconds)=>{t.player.x=20;t.player.y=12;
+  cv.fire('pointerdown',pev(1,200,400));cv.fire('pointermove',pev(1,200+px,400));
+  const x0=t.player.x,y0=t.player.y;for(let i=0;i<seconds*20;i++)t.update(.05);
+  const d=Math.hypot(t.player.x-x0,t.player.y-y0);cv.fire('pointerup',pev(1,200+px,400));return d};
+assert.equal(dragFor(6,1),0,'inside the deadzone the player holds still');
+const near=dragFor(20,1),mid=dragFor(40,1),far=dragFor(90,1);
+assert(near>0,'a small push still walks');
+assert(near<mid&&mid<far,'speed rises with how far the stick is pushed');
+assert.equal(far,dragFor(300,1),'past full throw the speed stops rising');
+assert(near<far*.6,'a small push is clearly slower than a full one');
+assert.equal(t.joyThrottle(0),0);assert.equal(t.joyThrottle(1000),1);
+console.log('PASS: touch stick is analogue -',[near,mid,far].map(v=>v.toFixed(2)).join(' < '));
+
+/* ---------- built page box model ----------
+   :root carries height:100% and the safe-area padding. Under content-box the
+   insets are added to the height, so the page grows taller than the screen and
+   shifts down by the status bar; everything inside is overflow:hidden, so a tall
+   sheet's lower edge and its close button end up below the glass and out of
+   reach. Guard the border-box that keeps the page the size of the screen. */
+const built=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const rootRule=(built.match(/:root\{[^}]*safe-area-inset-top[^}]*\}/)||[''])[0];
+assert(rootRule,'built page sets safe-area padding on :root');
+assert(/box-sizing:\s*border-box/.test(rootRule),
+  'the :root safe-area rule must be border-box, or the page outgrows the screen');
+assert(/html,body\{[^}]*height:100%/.test(built),'html and body still fill the screen');
+console.log('PASS: built page keeps the safe-area padding inside the screen');
+
+/* ---------- live plaza state survives a save ----------
+   Coins were saved but the moving parts were not, so reopening the game threw
+   away the laundry in the hampers, a washer mid-cycle and everyone queueing. */
+t.enterPlaza(0);
+const w0=t.getWashers2()[0];
+w0.q.length=0;w0.inq.length=0;                 /* start from a known washer */
+w0.inq.push('dirtyBag','dirtyBag');w0.t=2.5;w0.run=true;
+t.getPiles().hamper.push('dirtyBag');
+t.player.stack=['cleanBag'];
+t.tank.w=11.5;
+const snap=t.liveState();
+assert(snap&&snap.v===1,'live state captured');
+assert.equal(snap.washers[0].t,2.5,'washer progress captured');
+assert.equal(snap.washers[0].inq.length,2,'washer queue captured');
+assert(snap.shops.length,'shop queues captured');
+delete t.getPS().live;                 /* so entering really does start over */
+t.enterPlaza(0);
+assert.equal(t.getWashers2()[0].t,0,'a plaza with nothing stored starts empty');
+assert(t.restoreLive(snap),'live state restores');
+assert.equal(t.getWashers2()[0].t,2.5,'washer progress came back');
+assert.equal(t.getWashers2()[0].inq.length,2,'washer queue came back');
+assert.equal(t.player.stack.length,1,'carried items came back');
+assert.equal(t.tank.w,11.5,'water level came back');
+assert.equal(t.restoreLive(null),false,'a save with no live block is ignored');
+assert.equal(t.restoreLive({v:999}),false,'a live block from another build is ignored');
+console.log('PASS: plaza resumes where it stopped, and older saves still load');
+
+/* ---------- the tank is shared fairly ----------
+   Washers are updated before the other shops, so on a short tank they used to
+   take the water first and a car wash could sit blocked almost indefinitely. */
+t.enterPlaza(0);
+{const ps=t.getPS();
+ /* start level: price upgrades differ per shop and would skew the comparison */
+ ps.u={};delete ps.live;ps.tips=0;
+ for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}
+ Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});
+ t.enterPlaza(0);
+ for(const sp of t.getShops())sp.cash=0;
+ const users=t.waterUsers();
+ assert(users.length>=2,'plaza 1 has several water users');
+ t.tank.w=4;                                   /* starve it */
+ const svc={},prev={};
+ for(const sp of t.getShops()){svc[sp.t]=0;prev[sp.t]=sp.cash}
+ for(let n=0;n<9000;n++){t.update(.05);
+   for(const sp of t.getShops())if(sp.cash!==prev[sp.t]){svc[sp.t]++;prev[sp.t]=sp.cash}}
+ /* Compare the shared resource, not the takings: a pet salon charges 30 for two
+    units of water where a car wash charges 22 for three, so equal water buys
+    very different cash. What matters is that nobody is shut out of the tank. */
+ const used=users.filter(u=>u!=='L').map(u=>svc[u]*t.SHOPS[u].w);
+ assert(used.every(v=>v>0),'every water shop kept serving');
+ const lo=Math.min(...used),hi=Math.max(...used);
+ assert(lo>hi*.4,'water is split between the shops: '+used.join(' / '));
+ console.log('PASS: water is shared on a short tank - units drawn',used.join(' / '));}
+
+/* ---------- the plazas sheet says where you stand ----------
+   It used to list the shops and nothing else: no sense of how far a plaza had
+   been built, and no word on what opened the locked ones. */
+t.enterPlaza(0);
+assert(t.getPS().seqN>0,'a visited plaza records how many purchases it holds');
+const pct0=t.plazaPct(0);
+assert(pct0!==null&&pct0>=0&&pct0<=100,'progress is a percentage: '+pct0);
+delete t.S.pl[5].seqN;   /* earlier cases walked every plaza; forget one */
+assert.equal(t.plazaPct(5),null,'a plaza never visited has no figure to show');
+t.openSheet('maps');
+const mrows=$('mrows').children.map(r=>r.children.map(c=>c.children.map(d=>d.textContent).join('|')).join('')).join('\n');
+assert(/%/.test(mrows),'the sheet shows a percentage for a visited plaza');
+assert(mrows.indexOf(t.T.en.unlockReq.replace('{0}','1'))>=0,'and says what unlocks a locked one');
+t.closeSheet();
+console.log('PASS: plazas sheet shows progress and what unlocks each one -',pct0+'% on plaza 1');
+
+/* ---------- idle shops say why, and the walkthrough can be replayed ---------- */
+for(const lang of Object.keys(t.T))
+  for(const k of ['h_water','h_bin','replay','unlockReq','pctBuilt'])
+    assert(t.T[lang][k],'missing '+k+' in '+lang);
+t.enterPlaza(0);
+{const ps=t.getPS();ps.u={};delete ps.live;
+ for(const sp of t.getShops())if(sp.t!=='L'){ps.b['o'+sp.t]=1;
+   for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}
+ Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});
+ t.enterPlaza(0);
+ let sawWater=false,seen={};
+ for(let n=0;n<900&&!sawWater;n++){
+   t.tank.w=0;                                  /* hold it dry; the pump refills every tick */
+   t.player.stack.length=0;                     /* keep the louder hints out of the way */
+   t.getPS().coins=0;                           /* or 'you can afford something' wins */
+   for(const sp of t.getShops())sp.cash=0;
+   /* Stock the racks. A shop short of towels is blocked on stock, not water, and
+      says so already; the water hint is for a shop that has its supplies and
+      still cannot start. */
+   for(const k in t.getPiles())if(k.indexOf('rack')===0)
+     while(t.getPiles()[k].length<4)t.getPiles()[k].push('cleanTowel');
+   t.update(.05);
+   const a=t.advice();seen[a.k]=(seen[a.k]||0)+1;
+   if(a.k==='h_water')sawWater=true}
+ assert(sawWater,'a dry tank is explained rather than left a mystery; saw '+JSON.stringify(seen));
+ console.log('PASS: an idle shop says it is waiting for water');}
+/* replaying the walkthrough */
+t.S.tut=false;t.getPS().coins=5000;t.getPS().b.cash=1;t.recalc();
+const noTut=t.advice().step;
+t.S.tut=true;const withTut=t.advice().step;
+assert(withTut!==undefined,'replay brings the numbered steps back');
+t.openSheet('menu');t.renderMenu();
+assert.equal($('replayBtn').textContent,t.T.en.on,'the menu shows it is on');
+t.S.lang='te';t.applyLang();
+assert.equal($('lReplay').textContent,t.T.te.replay,'and its label follows the language');
+t.S.lang='en';t.applyLang();t.closeSheet();t.S.tut=false;
+console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,'vs',noTut+')');
+
+/* ---------- the opening is cheaper, the plaza is not shorter ----------
+   A bot plays the first minute perfectly and never felt the opening costs; a
+   person learning the loop does. The first five plots are discounted on a ramp
+   that is gone by the sixth, so the calibrated length has to hold. */
+{const hours=[];
+ for(let i=0;i<6;i++){const r=context.window.__paceSim(i,null,14,null);
+   assert(r.done,'plaza '+(i+1)+' still completes');
+   hours.push(+r.hours.toFixed(2))}
+ assert(hours.every(h=>h>=4.5&&h<=6.5),'every plaza still runs 5-6 hours: '+hours.join(' / '));
+ console.log('PASS: plazas still run to length after the opening discount -',hours.join(' / '));}
+
+/* ---------- daily objectives and achievements ---------- */
+for(const lang of Object.keys(t.T))
+  for(const k of ['daily','ach','objDone','achDone','o_serve','o_earn','o_vip','o_buy',
+                  'a_firstPlaza','a_served100','a_perfect','a_allPlazas','o_vip1'])
+    assert(t.T[lang][k],'missing '+k+' in '+lang);
+t.enterPlaza(0);
+{const ps=t.getPS();
+ delete ps.obj;delete ps.objDay;ps.ach={};ps.served=0;ps.earned=0;ps.vips=0;ps.coins=0;
+ t.checkObjectives();
+ assert(Array.isArray(ps.obj)&&ps.obj.length===3,'three objectives for the day');
+ assert(ps.obj.every(e=>e.t>0&&!e.done),'each has a target and starts unmet');
+ const ids=ps.obj.map(e=>e.id);
+ assert(new Set(ids).size===ids.length,'no duplicates: '+ids.join(','));
+ /* the same day must give the same set after a reload */
+ const before=JSON.stringify(ps.obj.map(e=>[e.id,e.t]));
+ t.rollObjectives(ps.objDay);
+ assert.equal(JSON.stringify(ps.obj.map(e=>[e.id,e.t])),before,'the day decides the set');
+ /* meeting one pays out once */
+ const serve=ps.obj.find(e=>e.id==='serve');
+ if(serve){ps.served=serve.at+serve.t;const c0=ps.coins;
+   t.checkObjectives();
+   assert(ps.coins>c0,'completing an objective pays');
+   const c1=ps.coins;t.checkObjectives();
+   assert.equal(ps.coins,c1,'and pays only once')}
+ /* achievements are one-off too */
+ ps.served=120;const a0=Object.keys(ps.ach).length;
+ t.checkObjectives();
+ assert(ps.ach.served100,'serving 100 is an achievement');
+ t.checkObjectives();
+ assert.equal(Object.keys(ps.ach).length,Object.keys(ps.ach).length,'achievements stay claimed');
+ /* a save written before any of this still loads */
+ delete ps.obj;delete ps.objDay;delete ps.ach;delete ps.earned;delete ps.vips;
+ t.checkObjectives();
+ assert(Array.isArray(ps.obj)&&ps.obj.length===3,'an older save picks up objectives on sight');
+ t.openSheet('panel');
+ const panel=$('rows').children.map(r=>(r.children||[]).map(c=>(c.children||[]).map(d=>d.textContent).join('|')).join('')).join('\n');
+ assert(panel.indexOf('/')>=0,'the panel shows progress towards them');
+ t.closeSheet();
+ console.log('PASS: daily objectives pay once and achievements stick -',ps.obj.map(e=>e.id).join(', '));}

@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#b7dba0">
 <meta name="description" content="One washer. One empty lot. Build the busiest plaza in town.">
 <style>
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+/* border-box matters here: :root carries both height:100% and the safe-area
+   padding, so under content-box the insets are added to the height and the page
+   ends up taller than the screen and shifted down by the status bar. Everything
+   inside is overflow:hidden, so that surplus is unreachable and the bottom of a
+   tall sheet - its close button included - sits below the glass. */
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 html,body{margin:0;height:100%}
 img{max-width:100%}
 [hidden]{display:none!important}
@@ -177,6 +182,7 @@ button:hover:not(:disabled){filter:brightness(1.05)}
       <div class="row"><div class="info"><label class="name" for="langSel2" id="lLang"></label></div><select id="langSel2"></select></div>
       <div class="row"><div class="info"><div class="name" id="lGuide"></div></div><button id="guideBtn" type="button"></button></div>
       <div class="row"><div class="info"><div class="name" id="lMini"></div></div><button id="miniBtn" type="button"></button></div>
+      <div class="row"><div class="info"><div class="name" id="lReplay"></div></div><button id="replayBtn" type="button"></button></div>
       <div class="row"><div class="info"><label class="name" for="outfitSel" id="lOutfit"></label></div><select id="outfitSel"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option></select></div>
       <div class="row"><div class="info"><label class="name" for="decorSel" id="lDecor"></label></div><select id="decorSel"><option value="0"></option><option value="1"></option><option value="2"></option></select></div>
       <div class="foot">
@@ -286,13 +292,13 @@ t_unl:"تم الفتح: {0}",t_towels:"كل غسلة تستهلك منشفة. ا
 u_carry:"احمل أكثر",u_speed:"امشِ أسرع",u_sspeed:"ناقلون أسرع",u_scarry:"الناقلون يحملون أكثر",u_tank:"خزان ماء أكبر",u_pump:"مضخة ماء أسرع",u_load:"حمولة أكبر للغسالة",u_wspeed:"غسالات أسرع",u_tspeed:"خدمة أسرع",u_tprice:"سعر أعلى",max:"الحد الأقصى",you:"أنت",staff:"الموظفون",water:"الماء",
 p0:"أرض الزاوية",p1:"شارع الوقود",p2:"ساحة سينما السيارات",p3:"شارع الحيوانات",p4:"شارع السوق",p5:"الساحة الكبرى",locked:"مقفلة",here:"أنت هنا",go:"اذهب",complete:"مكتملة"}
 };
-Object.assign(T.en,{crew:'Crew',crewSpeed:'Walking speed',crewCap:'Carry capacity',crewWork:'Service productivity',guide:'Navigation help',mapLabel:'Minimap',outfit:'Outfit',decor:'Landscaping',look0:'Classic',look1:'Ocean',look2:'Forest',look3:'Sunset',dec0:'Classic',dec1:'Flower garden',dec2:'Palm trees',day:'Day {0}',rush:'Weekend rush · +50% coins',double:'Double income · 2× coins',vip:'VIP',tip:'Tip +{0}',happy:'Customer satisfaction',step:'First order · {0}/6',wash_wait:'Your washer is working. Collect the clean laundry from its blue mat.',hamperLabel:'DIRTY LAUNDRY',cleanLabel:'CLEAN LAUNDRY',cashLabel:'COLLECT COINS',offNote:'Offline earnings: {0} coins. More automation means more earnings.',special:'VIP customer served!',zoomIn:'Zoom in',zoomOut:'Zoom out',progress:'Plaza progress'});
-Object.assign(T.es,{"crew":"Equipo","crewSpeed":"Velocidad al caminar","crewCap":"Capacidad de carga","crewWork":"Productividad del servicio","guide":"Ayuda de navegación","mapLabel":"Minimapa","outfit":"Ropa","decor":"Jardinería","look0":"Clásico","look1":"Océano","look2":"Bosque","look3":"Atardecer","dec0":"Clásico","dec1":"Jardín de flores","dec2":"Palmeras","day":"Día {0}","rush":"Fin de semana concurrido · +50% de monedas","double":"Ingresos dobles · 2× monedas","vip":"VIP","tip":"Propina +{0}","happy":"Satisfacción del cliente","step":"Primer pedido · {0}/6","wash_wait":"La lavadora está funcionando. Recoge la ropa limpia de la alfombrilla azul.","hamperLabel":"ROPA SUCIA","cleanLabel":"ROPA LIMPIA","cashLabel":"COBRAR MONEDAS","offNote":"Ganancias sin conexión: {0} monedas. Más automatización significa más ganancias.","special":"¡Cliente VIP atendido!","zoomIn":"Acercar","zoomOut":"Alejar","progress":"Progreso de la plaza"});
-Object.assign(T.pt,{"crew":"Equipe","crewSpeed":"Velocidade ao caminhar","crewCap":"Capacidade de carga","crewWork":"Produtividade do atendimento","guide":"Ajuda de navegação","mapLabel":"Minimapa","outfit":"Roupa","decor":"Paisagismo","look0":"Clássico","look1":"Oceano","look2":"Floresta","look3":"Pôr do sol","dec0":"Clássico","dec1":"Jardim de flores","dec2":"Palmeiras","day":"Dia {0}","rush":"Movimento de fim de semana · +50% de moedas","double":"Renda em dobro · 2× moedas","vip":"VIP","tip":"Gorjeta +{0}","happy":"Satisfação do cliente","step":"Primeiro pedido · {0}/6","wash_wait":"A lavadora está funcionando. Recolha a roupa limpa no tapete azul.","hamperLabel":"ROUPA SUJA","cleanLabel":"ROUPA LIMPA","cashLabel":"RECOLHER MOEDAS","offNote":"Ganhos offline: {0} moedas. Mais automação significa mais ganhos.","special":"Cliente VIP atendido!","zoomIn":"Aproximar","zoomOut":"Afastar","progress":"Progresso da praça"});
-Object.assign(T.hi,{"crew":"कर्मचारी दल","crewSpeed":"चलने की गति","crewCap":"ढोने की क्षमता","crewWork":"सेवा उत्पादकता","guide":"दिशा सहायता","mapLabel":"छोटा नक्शा","outfit":"पोशाक","decor":"बाग़ की सजावट","look0":"क्लासिक","look1":"समुद्र","look2":"जंगल","look3":"सूर्यास्त","dec0":"क्लासिक","dec1":"फूलों का बगीचा","dec2":"ताड़ के पेड़","day":"दिन {0}","rush":"सप्ताहांत की भीड़ · +50% सिक्के","double":"दोगुनी कमाई · 2× सिक्के","vip":"VIP","tip":"टिप +{0}","happy":"ग्राहक संतुष्टि","step":"पहला ऑर्डर · {0}/6","wash_wait":"वॉशिंग मशीन चल रही है। नीली चटाई से धुले कपड़े उठाएँ।","hamperLabel":"गंदे कपड़े","cleanLabel":"धुले कपड़े","cashLabel":"सिक्के उठाएँ","offNote":"ऑफ़लाइन कमाई: {0} सिक्के। अधिक स्वचालन से ज़्यादा कमाई होती है।","special":"VIP ग्राहक की सेवा पूरी!","zoomIn":"ज़ूम बढ़ाएँ","zoomOut":"ज़ूम घटाएँ","progress":"प्लाज़ा की प्रगति"});
-Object.assign(T.te,{"crew":"సిబ్బంది","crewSpeed":"నడక వేగం","crewCap":"మోసే సామర్థ్యం","crewWork":"సేవా ఉత్పాదకత","guide":"దిశానిర్దేశ సహాయం","mapLabel":"చిన్న మ్యాప్","outfit":"దుస్తులు","decor":"తోట అలంకరణ","look0":"క్లాసిక్","look1":"సముద్రం","look2":"అడవి","look3":"సూర్యాస్తమయం","dec0":"క్లాసిక్","dec1":"పూల తోట","dec2":"తాటి చెట్లు","day":"రోజు {0}","rush":"వారాంతపు రద్దీ · +50% నాణేలు","double":"రెట్టింపు ఆదాయం · 2× నాణేలు","vip":"VIP","tip":"టిప్ +{0}","happy":"కస్టమర్ సంతృప్తి","step":"మొదటి ఆర్డర్ · {0}/6","wash_wait":"వాషింగ్ మెషీన్ పని చేస్తోంది. నీలి చాప మీద ఉన్న శుభ్రమైన బట్టలను తీసుకోండి.","hamperLabel":"మురికి బట్టలు","cleanLabel":"శుభ్రమైన బట్టలు","cashLabel":"నాణేలు తీసుకోండి","offNote":"ఆఫ్‌లైన్ ఆదాయం: {0} నాణేలు. ఎక్కువ ఆటోమేషన్‌తో ఎక్కువ ఆదాయం వస్తుంది.","special":"VIP కస్టమర్‌కు సేవ పూర్తయింది!","zoomIn":"జూమ్ పెంచండి","zoomOut":"జూమ్ తగ్గించండి","progress":"ప్లాజా పురోగతి"});
-Object.assign(T.id,{"crew":"Kru","crewSpeed":"Kecepatan berjalan","crewCap":"Kapasitas angkut","crewWork":"Produktivitas layanan","guide":"Bantuan navigasi","mapLabel":"Peta mini","outfit":"Pakaian","decor":"Penataan taman","look0":"Klasik","look1":"Laut","look2":"Hutan","look3":"Senja","dec0":"Klasik","dec1":"Taman bunga","dec2":"Pohon palem","day":"Hari {0}","rush":"Ramai akhir pekan · +50% koin","double":"Pendapatan ganda · 2× koin","vip":"VIP","tip":"Tip +{0}","happy":"Kepuasan pelanggan","step":"Pesanan pertama · {0}/6","wash_wait":"Mesin cuci sedang bekerja. Ambil cucian bersih di keset biru.","hamperLabel":"CUCIAN KOTOR","cleanLabel":"CUCIAN BERSIH","cashLabel":"AMBIL KOIN","offNote":"Pendapatan offline: {0} koin. Makin banyak otomatisasi, makin banyak pendapatan.","special":"Pelanggan VIP telah dilayani!","zoomIn":"Perbesar","zoomOut":"Perkecil","progress":"Kemajuan plaza"});
-Object.assign(T.ar,{"crew":"الطاقم","crewSpeed":"سرعة المشي","crewCap":"سعة الحمل","crewWork":"إنتاجية الخدمة","guide":"مساعدة التنقل","mapLabel":"خريطة مصغرة","outfit":"الملابس","decor":"تنسيق الحدائق","look0":"كلاسيكي","look1":"المحيط","look2":"الغابة","look3":"الغروب","dec0":"كلاسيكي","dec1":"حديقة الزهور","dec2":"أشجار النخيل","day":"اليوم {0}","rush":"ازدحام نهاية الأسبوع · +50% عملات","double":"دخل مضاعف · 2× عملات","vip":"VIP","tip":"إكرامية +{0}","happy":"رضا العملاء","step":"الطلب الأول · {0}/6","wash_wait":"الغسالة تعمل. اجمع الملابس النظيفة من الحصيرة الزرقاء.","hamperLabel":"ملابس متسخة","cleanLabel":"ملابس نظيفة","cashLabel":"اجمع العملات","offNote":"الأرباح دون اتصال: {0} عملة. كلما زادت الأتمتة زادت الأرباح.","special":"تمت خدمة عميل VIP!","zoomIn":"تكبير","zoomOut":"تصغير","progress":"تقدم الساحة"});
+Object.assign(T.en,{o_vip1:"Serve a VIP customer",daily:"Today",o_serve:"Serve {0} customers",o_earn:"Earn {0} coins",o_vip:"Serve {0} VIP customers",o_buy:"Make {0} purchases",objDone:"Done: {0}",achDone:"Achievement: {0}",ach:"Achievements",a_firstPlaza:"Finish a plaza",a_served100:"Serve 100 customers",a_perfect:"Reach 100% satisfaction",a_allPlazas:"Unlock every plaza",h_water:"A shop is waiting for water. Upgrade the pump or the tank.",h_bin:"A used-towel bin is full. Carry the towels to a washer.",replay:"Replay the tutorial",unlockReq:"Finish plaza {0} to unlock",pctBuilt:"{0}% built",crew:'Crew',crewSpeed:'Walking speed',crewCap:'Carry capacity',crewWork:'Service productivity',guide:'Navigation help',mapLabel:'Minimap',outfit:'Outfit',decor:'Landscaping',look0:'Classic',look1:'Ocean',look2:'Forest',look3:'Sunset',dec0:'Classic',dec1:'Flower garden',dec2:'Palm trees',day:'Day {0}',rush:'Weekend rush · +50% coins',double:'Double income · 2× coins',vip:'VIP',tip:'Tip +{0}',happy:'Customer satisfaction',step:'First order · {0}/6',wash_wait:'Your washer is working. Collect the clean laundry from its blue mat.',hamperLabel:'DIRTY LAUNDRY',cleanLabel:'CLEAN LAUNDRY',cashLabel:'COLLECT COINS',offNote:'Offline earnings: {0} coins. More automation means more earnings.',special:'VIP customer served!',zoomIn:'Zoom in',zoomOut:'Zoom out',progress:'Plaza progress'});
+Object.assign(T.es,{o_vip1:"Atiende a un cliente VIP",daily:"Hoy",o_serve:"Atiende a {0} clientes",o_earn:"Gana {0} monedas",o_vip:"Atiende a {0} clientes VIP",o_buy:"Haz {0} compras",objDone:"Completado: {0}",achDone:"Logro: {0}",ach:"Logros",a_firstPlaza:"Termina una plaza",a_served100:"Atiende a 100 clientes",a_perfect:"Alcanza el 100% de satisfacción",a_allPlazas:"Desbloquea todas las plazas",h_water:"Una tienda espera agua. Mejora la bomba o el tanque.",h_bin:"Un cesto de toallas usadas está lleno. Llévalas a una lavadora.",replay:"Repetir el tutorial",unlockReq:"Termina la plaza {0} para desbloquear",pctBuilt:"{0}% construido","crew":"Equipo","crewSpeed":"Velocidad al caminar","crewCap":"Capacidad de carga","crewWork":"Productividad del servicio","guide":"Ayuda de navegación","mapLabel":"Minimapa","outfit":"Ropa","decor":"Jardinería","look0":"Clásico","look1":"Océano","look2":"Bosque","look3":"Atardecer","dec0":"Clásico","dec1":"Jardín de flores","dec2":"Palmeras","day":"Día {0}","rush":"Fin de semana concurrido · +50% de monedas","double":"Ingresos dobles · 2× monedas","vip":"VIP","tip":"Propina +{0}","happy":"Satisfacción del cliente","step":"Primer pedido · {0}/6","wash_wait":"La lavadora está funcionando. Recoge la ropa limpia de la alfombrilla azul.","hamperLabel":"ROPA SUCIA","cleanLabel":"ROPA LIMPIA","cashLabel":"COBRAR MONEDAS","offNote":"Ganancias sin conexión: {0} monedas. Más automatización significa más ganancias.","special":"¡Cliente VIP atendido!","zoomIn":"Acercar","zoomOut":"Alejar","progress":"Progreso de la plaza"});
+Object.assign(T.pt,{o_vip1:"Atenda um cliente VIP",daily:"Hoje",o_serve:"Atenda {0} clientes",o_earn:"Ganhe {0} moedas",o_vip:"Atenda {0} clientes VIP",o_buy:"Faça {0} compras",objDone:"Concluído: {0}",achDone:"Conquista: {0}",ach:"Conquistas",a_firstPlaza:"Conclua uma praça",a_served100:"Atenda 100 clientes",a_perfect:"Alcance 100% de satisfação",a_allPlazas:"Desbloqueie todas as praças",h_water:"Uma loja está esperando água. Melhore a bomba ou o tanque.",h_bin:"Um cesto de toalhas usadas está cheio. Leve-as para uma lavadora.",replay:"Repetir o tutorial",unlockReq:"Conclua a praça {0} para desbloquear",pctBuilt:"{0}% construído","crew":"Equipe","crewSpeed":"Velocidade ao caminhar","crewCap":"Capacidade de carga","crewWork":"Produtividade do atendimento","guide":"Ajuda de navegação","mapLabel":"Minimapa","outfit":"Roupa","decor":"Paisagismo","look0":"Clássico","look1":"Oceano","look2":"Floresta","look3":"Pôr do sol","dec0":"Clássico","dec1":"Jardim de flores","dec2":"Palmeiras","day":"Dia {0}","rush":"Movimento de fim de semana · +50% de moedas","double":"Renda em dobro · 2× moedas","vip":"VIP","tip":"Gorjeta +{0}","happy":"Satisfação do cliente","step":"Primeiro pedido · {0}/6","wash_wait":"A lavadora está funcionando. Recolha a roupa limpa no tapete azul.","hamperLabel":"ROUPA SUJA","cleanLabel":"ROUPA LIMPA","cashLabel":"RECOLHER MOEDAS","offNote":"Ganhos offline: {0} moedas. Mais automação significa mais ganhos.","special":"Cliente VIP atendido!","zoomIn":"Aproximar","zoomOut":"Afastar","progress":"Progresso da praça"});
+Object.assign(T.hi,{o_vip1:"एक VIP ग्राहक की सेवा करें",daily:"आज",o_serve:"{0} ग्राहकों की सेवा करें",o_earn:"{0} सिक्के कमाएँ",o_vip:"{0} VIP ग्राहकों की सेवा करें",o_buy:"{0} खरीदारी करें",objDone:"पूरा हुआ: {0}",achDone:"उपलब्धि: {0}",ach:"उपलब्धियाँ",a_firstPlaza:"एक प्लाज़ा पूरा करें",a_served100:"100 ग्राहकों की सेवा करें",a_perfect:"100% संतुष्टि पाएँ",a_allPlazas:"सभी प्लाज़ा अनलॉक करें",h_water:"एक दुकान पानी का इंतज़ार कर रही है। पंप या टंकी अपग्रेड करें।",h_bin:"इस्तेमाल किए तौलियों की टोकरी भर गई है। तौलिए वॉशर तक ले जाएँ।",replay:"ट्यूटोरियल दोबारा देखें",unlockReq:"अनलॉक करने के लिए प्लाज़ा {0} पूरा करें",pctBuilt:"{0}% बना","crew":"कर्मचारी दल","crewSpeed":"चलने की गति","crewCap":"ढोने की क्षमता","crewWork":"सेवा उत्पादकता","guide":"दिशा सहायता","mapLabel":"छोटा नक्शा","outfit":"पोशाक","decor":"बाग़ की सजावट","look0":"क्लासिक","look1":"समुद्र","look2":"जंगल","look3":"सूर्यास्त","dec0":"क्लासिक","dec1":"फूलों का बगीचा","dec2":"ताड़ के पेड़","day":"दिन {0}","rush":"सप्ताहांत की भीड़ · +50% सिक्के","double":"दोगुनी कमाई · 2× सिक्के","vip":"VIP","tip":"टिप +{0}","happy":"ग्राहक संतुष्टि","step":"पहला ऑर्डर · {0}/6","wash_wait":"वॉशिंग मशीन चल रही है। नीली चटाई से धुले कपड़े उठाएँ।","hamperLabel":"गंदे कपड़े","cleanLabel":"धुले कपड़े","cashLabel":"सिक्के उठाएँ","offNote":"ऑफ़लाइन कमाई: {0} सिक्के। अधिक स्वचालन से ज़्यादा कमाई होती है।","special":"VIP ग्राहक की सेवा पूरी!","zoomIn":"ज़ूम बढ़ाएँ","zoomOut":"ज़ूम घटाएँ","progress":"प्लाज़ा की प्रगति"});
+Object.assign(T.te,{o_vip1:"ఒక VIP కస్టమర్‌కు సేవ చేయండి",daily:"ఈ రోజు",o_serve:"{0} కస్టమర్లకు సేవ చేయండి",o_earn:"{0} నాణేలు సంపాదించండి",o_vip:"{0} VIP కస్టమర్లకు సేవ చేయండి",o_buy:"{0} కొనుగోళ్లు చేయండి",objDone:"పూర్తయింది: {0}",achDone:"సాధన: {0}",ach:"సాధనలు",a_firstPlaza:"ఒక ప్లాజా పూర్తి చేయండి",a_served100:"100 కస్టమర్లకు సేవ చేయండి",a_perfect:"100% సంతృప్తి సాధించండి",a_allPlazas:"అన్ని ప్లాజాలను అన్‌లాక్ చేయండి",h_water:"ఒక షాపు నీటి కోసం ఎదురు చూస్తోంది. పంప్ లేదా ట్యాంక్ అప్‌గ్రేడ్ చేయండి.",h_bin:"వాడిన తువ్వాళ్ల బుట్ట నిండిపోయింది. వాటిని వాషర్‌కు తీసుకెళ్లండి.",replay:"ట్యుటోరియల్ మళ్లీ చూడండి",unlockReq:"అన్‌లాక్ చేయడానికి ప్లాజా {0} పూర్తి చేయండి",pctBuilt:"{0}% పూర్తయింది","crew":"సిబ్బంది","crewSpeed":"నడక వేగం","crewCap":"మోసే సామర్థ్యం","crewWork":"సేవా ఉత్పాదకత","guide":"దిశానిర్దేశ సహాయం","mapLabel":"చిన్న మ్యాప్","outfit":"దుస్తులు","decor":"తోట అలంకరణ","look0":"క్లాసిక్","look1":"సముద్రం","look2":"అడవి","look3":"సూర్యాస్తమయం","dec0":"క్లాసిక్","dec1":"పూల తోట","dec2":"తాటి చెట్లు","day":"రోజు {0}","rush":"వారాంతపు రద్దీ · +50% నాణేలు","double":"రెట్టింపు ఆదాయం · 2× నాణేలు","vip":"VIP","tip":"టిప్ +{0}","happy":"కస్టమర్ సంతృప్తి","step":"మొదటి ఆర్డర్ · {0}/6","wash_wait":"వాషింగ్ మెషీన్ పని చేస్తోంది. నీలి చాప మీద ఉన్న శుభ్రమైన బట్టలను తీసుకోండి.","hamperLabel":"మురికి బట్టలు","cleanLabel":"శుభ్రమైన బట్టలు","cashLabel":"నాణేలు తీసుకోండి","offNote":"ఆఫ్‌లైన్ ఆదాయం: {0} నాణేలు. ఎక్కువ ఆటోమేషన్‌తో ఎక్కువ ఆదాయం వస్తుంది.","special":"VIP కస్టమర్‌కు సేవ పూర్తయింది!","zoomIn":"జూమ్ పెంచండి","zoomOut":"జూమ్ తగ్గించండి","progress":"ప్లాజా పురోగతి"});
+Object.assign(T.id,{o_vip1:"Layani satu pelanggan VIP",daily:"Hari ini",o_serve:"Layani {0} pelanggan",o_earn:"Kumpulkan {0} koin",o_vip:"Layani {0} pelanggan VIP",o_buy:"Lakukan {0} pembelian",objDone:"Selesai: {0}",achDone:"Pencapaian: {0}",ach:"Pencapaian",a_firstPlaza:"Selesaikan satu plaza",a_served100:"Layani 100 pelanggan",a_perfect:"Capai kepuasan 100%",a_allPlazas:"Buka semua plaza",h_water:"Sebuah toko menunggu air. Tingkatkan pompa atau tangki.",h_bin:"Keranjang handuk kotor penuh. Bawa handuknya ke mesin cuci.",replay:"Ulangi tutorial",unlockReq:"Selesaikan plaza {0} untuk membuka",pctBuilt:"{0}% dibangun","crew":"Kru","crewSpeed":"Kecepatan berjalan","crewCap":"Kapasitas angkut","crewWork":"Produktivitas layanan","guide":"Bantuan navigasi","mapLabel":"Peta mini","outfit":"Pakaian","decor":"Penataan taman","look0":"Klasik","look1":"Laut","look2":"Hutan","look3":"Senja","dec0":"Klasik","dec1":"Taman bunga","dec2":"Pohon palem","day":"Hari {0}","rush":"Ramai akhir pekan · +50% koin","double":"Pendapatan ganda · 2× koin","vip":"VIP","tip":"Tip +{0}","happy":"Kepuasan pelanggan","step":"Pesanan pertama · {0}/6","wash_wait":"Mesin cuci sedang bekerja. Ambil cucian bersih di keset biru.","hamperLabel":"CUCIAN KOTOR","cleanLabel":"CUCIAN BERSIH","cashLabel":"AMBIL KOIN","offNote":"Pendapatan offline: {0} koin. Makin banyak otomatisasi, makin banyak pendapatan.","special":"Pelanggan VIP telah dilayani!","zoomIn":"Perbesar","zoomOut":"Perkecil","progress":"Kemajuan plaza"});
+Object.assign(T.ar,{o_vip1:"اخدم زبون VIP واحدًا",daily:"اليوم",o_serve:"اخدم {0} زبائن",o_earn:"اكسب {0} عملة",o_vip:"اخدم {0} من زبائن VIP",o_buy:"قم بـ {0} عمليات شراء",objDone:"تم: {0}",achDone:"إنجاز: {0}",ach:"الإنجازات",a_firstPlaza:"أكمل ساحة",a_served100:"اخدم 100 زبون",a_perfect:"بلوغ رضا 100%",a_allPlazas:"افتح كل الساحات",h_water:"أحد المحال ينتظر الماء. طوّر المضخة أو الخزان.",h_bin:"سلة المناشف المستعملة ممتلئة. انقل المناشف إلى غسالة.",replay:"إعادة الشرح التعليمي",unlockReq:"أكمل الساحة {0} لفتحها",pctBuilt:"تم بناء {0}%","crew":"الطاقم","crewSpeed":"سرعة المشي","crewCap":"سعة الحمل","crewWork":"إنتاجية الخدمة","guide":"مساعدة التنقل","mapLabel":"خريطة مصغرة","outfit":"الملابس","decor":"تنسيق الحدائق","look0":"كلاسيكي","look1":"المحيط","look2":"الغابة","look3":"الغروب","dec0":"كلاسيكي","dec1":"حديقة الزهور","dec2":"أشجار النخيل","day":"اليوم {0}","rush":"ازدحام نهاية الأسبوع · +50% عملات","double":"دخل مضاعف · 2× عملات","vip":"VIP","tip":"إكرامية +{0}","happy":"رضا العملاء","step":"الطلب الأول · {0}/6","wash_wait":"الغسالة تعمل. اجمع الملابس النظيفة من الحصيرة الزرقاء.","hamperLabel":"ملابس متسخة","cleanLabel":"ملابس نظيفة","cashLabel":"اجمع العملات","offNote":"الأرباح دون اتصال: {0} عملة. كلما زادت الأتمتة زادت الأرباح.","special":"تمت خدمة عميل VIP!","zoomIn":"تكبير","zoomOut":"تصغير","progress":"تقدم الساحة"});
 Object.assign(T.en,{"privacy": "Privacy policy", "privacyClose": "Close"});
 Object.assign(T.es,{"privacy": "Política de privacidad", "privacyClose": "Cerrar"});
 Object.assign(T.pt,{"privacy": "Política de privacidade", "privacyClose": "Fechar"});
@@ -362,13 +368,17 @@ const STAFFCOL={lr:'#17bebb',tr:'#ef6f9b',sr:'#ffc914'};
 
 /* ---------- state ---------- */
 const newPS=()=>({coins:0,b:{},u:{},pp:{},rate:0,time:0,done:false,cashBank:{},served:0,mood:100,tips:0,offlineRate:0,padCosts:{}});
-let S={cur:0,maxP:0,lang:'en',snd:true,mus:true,pl:PLAZAS.map(newPS),last:0,seen:{},started:false,zoom:1,guide:true,map:true,outfit:0,decor:0};
+let S={cur:0,maxP:0,lang:'en',snd:true,mus:true,pl:PLAZAS.map(newPS),last:0,seen:{},started:false,zoom:1,guide:true,map:true,outfit:0,decor:0,tut:false};
 let PS=S.pl[0],PZ=PLAZAS[0],SEQ=[];
 let shops=[],lau=null,depots=[],piles={},PD={},washers=[],staff=[],fx=[],parts=[],traffic=[],outs=[],OBS=[],UPG=[];
 const tank={w:20,dryT:0};
 const player={x:4,y:12.6,stack:[],wt:0,still:0,moving:false},cam={x:4,y:12.6};
 let POP={},shock=[],payFx=0,xferT=0,cashT=0,hintT=0,saveT=0,toastT=0,earnAcc=0,earnT=0,curAdvice={k:'h_idle'},sheet=null,hiddenPause=false,gameT=0;
-let stockWarn=null;
+let stockWarn=null,objT=0;
+/* Why a shop is standing idle, so the hint line can say so instead of leaving
+   the player to work it out: waiting on water, or its used-towel bin is full
+   and nothing can be put down. Stock already had its own warning. */
+let waterWarn=null,binWarn=null;
 let viewSnap=true,sceneDirty=true,viewOX=0,viewOY=0,baseZ=1;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -377,6 +387,26 @@ const carryCap=()=>4+2*lvl('carry'),pSpeed=()=>4.3+.5*lvl('speed');
 const sCap=h=>3+lvl('scarry')+(h?lvl('crewCap-'+h.id):0),sSpeed=h=>2.7+.5*lvl('sspeed')+(h?.id?.startsWith('ghost')?0:.45*lvl('crewSpeed-'+(h?.id||'')));
 const loadCap=()=>2+lvl('Lload'),washTime=()=>5*Math.pow(.8,lvl('Lwspeed'));
 const tankCap=()=>20+15*lvl('tank'),pumpRate=()=>.8+.7*lvl('pump');
+/* ---------- fair share of the tank ----------
+   Every water user draws from one tank, and the washers are updated before the
+   other shops, so when water ran short the washers took it first and a car wash
+   or salon could sit blocked for as long as laundry kept arriving. Each water
+   user now takes a turn: whoever holds the turn may always draw, and the others
+   only while the tank is comfortably full. The turn passes as soon as its holder
+   draws, and on a timer as well, so an idle shop never holds the rest up. */
+let waterTurn=0,waterT=0;
+const WATER_SHARE=.35,WATER_TURN_S=2;
+function waterUsers(){const u=[];
+  if(lau&&lau.n)u.push('L');
+  for(const sp of shops){if(sp.t==='L'||!sp.n)continue;if(SHOPS[sp.t].w)u.push(sp.t)}
+  return u}
+function mayDraw(who,need){
+  if(tank.w<need)return false;
+  const u=waterUsers();if(u.length<2)return true;
+  if(u[waterTurn%u.length]===who)return true;
+  return tank.w-need>=tankCap()*WATER_SHARE}
+function tookWater(who){const u=waterUsers();if(u.length<2)return;
+  if(u[waterTurn%u.length]===who)waterTurn=(waterTurn+1)%u.length}
 const svcTime=sp=>SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'));
 const price=sp=>Math.round(PZ.pm*SHOPS[sp.t].p*Math.pow(1.38,lvl(sp.t+'price')));
 const nice=c=>{if(c<100)return Math.max(5,Math.round(c/5)*5);const m=Math.pow(10,Math.floor(Math.log10(c))-1);return Math.round(c/m)*m};
@@ -413,13 +443,60 @@ function enterPlaza(i){
     if(s==='cleanTowel'&&lau)continue;if(sup.indexOf(s)<0)sup.push(s)}
   sup.forEach((s,n)=>{const p=hasL&&n===0?[-3.4,7.3]:DEPOTXY[n];depots.push({s,x:p[0],y:p[1],t:0})});
   SEQ=buildSeq();UPG=buildUpg();recalc();calcBounds();
+  PS.seqN=SEQ.length;   /* denominator for the plaza's progress, kept with the save */
   tank.w=tankCap();tank.dryT=0;
   for(const sp of shops){const s=SHOPS[sp.t].in;if(sp.n&&s)piles['rack'+sp.o]=Array(6).fill(s)}
   for(const d of depots)piles['dep'+d.s]=depotLive(d.s)?Array(5).fill(d.s):[];
   const start=lau?[4,12.6]:[shops[0].bx+1,shops[0].by+(shops[0].kind==='car'?3.6:3.2)];
   player.x=cam.x=start[0];player.y=cam.y=start[1];viewSnap=true;sceneDirty=true;player.stack=[];earnAcc=0;earnT=0;
-  if(!SIM){setMoney(false);if(!Object.keys(PS.b).length&&PS.coins===0)seedScene();document.body.style.background=PZ.pal[0]}
+  if(!SIM){setMoney(false);
+    /* resume what was running here; only seed a brand-new plaza */
+    const resumed=restoreLive(PS.live);
+    if(!resumed&&!Object.keys(PS.b).length&&PS.coins===0)seedScene();
+    document.body.style.background=PZ.pal[0]}
 }
+/* ---------- live plaza state ----------
+   Coins, purchases and upgrades live in PS and were saved. Everything that was
+   actually moving was not: laundry waiting in the hampers, a washer part-way
+   through its cycle, what the player was carrying, the customers already in the
+   queue. enterPlaza() rebuilds all of it from scratch, so closing the game threw
+   it away. Capture it beside PS so a plaza resumes where it stopped, whether the
+   player switched plazas or closed the app.
+
+   Customers hold a reference back to their shop, so they are flattened to plain
+   values here and rehydrated onto a fresh customer on the way back in. Anything
+   this does not recognise is ignored rather than trusted: a save written by an
+   older build, or a half-written one, must not stop the plaza from loading. */
+const LIVE_V=1;
+function serCust(c){const o={};
+  for(const k in c){if(k==='sp'||k==='path')continue;const v=c[k];
+    if(v===null||typeof v!=='object')o[k]=v}
+  return o}
+function liveState(){
+  if(SIM||!shops.length)return null;
+  return{v:LIVE_V,tank:tank.w,dry:tank.dryT,px:player.x,py:player.y,stack:player.stack.slice(),
+    washers:washers.map(w=>({q:w.q.slice(),inq:w.inq.slice(),t:w.t,run:w.run,idle:w.idle})),
+    piles:Object.fromEntries(Object.keys(piles).map(k=>[k,piles[k].slice()])),
+    shops:shops.map(sp=>({t:sp.t,o:sp.o,q:sp.q.map(serCust),
+      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))}))}}
+function restoreLive(L){
+  if(!L||L.v!==LIVE_V)return false;
+  try{
+    if(typeof L.tank==='number')tank.w=Math.max(0,Math.min(tankCap(),L.tank));
+    if(typeof L.dry==='number')tank.dryT=L.dry;
+    if(Array.isArray(L.stack))player.stack=L.stack.filter(s=>typeof s==='string').slice(0,carryCap());
+    if(typeof L.px==='number'&&typeof L.py==='number'){player.x=cam.x=L.px;player.y=cam.y=L.py}
+    (L.washers||[]).forEach((w,i)=>{const t=washers[i];if(!t||!w)return;
+      t.q=Array.isArray(w.q)?w.q.slice():[];t.inq=Array.isArray(w.inq)?w.inq.slice():[];
+      t.t=+w.t||0;t.run=!!w.run;t.idle=+w.idle||0});
+    for(const k in(L.piles||{}))if(Array.isArray(piles[k])&&Array.isArray(L.piles[k]))piles[k]=L.piles[k].slice();
+    (L.shops||[]).forEach(s=>{const sp=shops.find(x=>x.t===s.t&&x.o===s.o);if(!sp)return;
+      sp.q=(s.q||[]).map(c=>Object.assign(mkCust(sp),c,{sp,path:null}));
+      (s.st||[]).forEach((st,k)=>{const d=sp.st[k];if(!d||!st)return;
+        d.c=st.c?Object.assign(mkCust(sp),st.c,{sp,path:null}):null;
+        d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
+    return true
+  }catch(e){return false}}
 function seedScene(){
   if(lau){for(let i=0;i<2;i++){const c=mkCust(lau),s=lqSlot(i);c.x=s[0];c.y=s[1];c.arr=true;c.dropped=true;c.need=2;lau.q.push(c);piles.hamper.push('dirtyBag','dirtyBag')}}
   else{const sp=shops[0];for(let i=0;i<2;i++)sp.q.push(mkCust(sp))}}
@@ -479,7 +556,15 @@ function buildSeq(){
   it.sort((a,b)=>a.t-b.t);
   const last=S.cur===PLAZAS.length-1;
   it.push({id:'next',x:lau?6.5:16,y:20.4,lab:last?'trophy':'next'});
-  const n1=it.length-1;it.forEach((p,i)=>{p.cost=PS.padCosts[p.id]??nice(PZ.pm*shape(30*Math.pow(600,i/n1)));p.cost=Math.max(p.cost,PS.pp[p.id]||0);PS.padCosts[p.id]=p.cost});
+  /* The opening plots are discounted on a ramp that is gone by the sixth, so a
+     new player reaches their first hire while still learning the loop. A bot
+     plays the first minute perfectly and never felt the pinch; a person walking
+     the plaza for the first time does. Everything past the ramp is untouched,
+     which leaves the plaza's overall length where it was calibrated.
+     Already-bought plots keep the price they were quoted, from padCosts. */
+  const n1=it.length-1,EARLY_N=5,EARLY_OFF=.45;
+  const earlyMul=i=>i<EARLY_N?1-EARLY_OFF*(1-i/EARLY_N):1;
+  it.forEach((p,i)=>{p.cost=PS.padCosts[p.id]??nice(PZ.pm*shape(30*Math.pow(600,i/n1))*earlyMul(i));p.cost=Math.max(p.cost,PS.pp[p.id]||0);PS.padCosts[p.id]=p.cost});
   return it}
 function buildUpg(){
   const u=[{id:'carry',sec:'you',n:5,base:40,r:2.8},{id:'speed',sec:'you',n:4,base:60,r:3}];
@@ -515,8 +600,8 @@ function autonomousRate(){
   return total*(water>pumpRate()?pumpRate()/water:1)*.30;
 }
 function saveData(){
-  if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();S.last=Date.now()}
-  return {cur:S.cur,maxP:S.maxP,lang:S.lang,snd:S.snd,mus:S.mus,pl:S.pl,last:S.last,seen:S.seen,zoom:S.zoom,guide:S.guide,map:S.map,outfit:S.outfit,decor:S.decor};
+  if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();PS.live=liveState();S.last=Date.now()}
+  return {cur:S.cur,maxP:S.maxP,lang:S.lang,snd:S.snd,mus:S.mus,pl:S.pl,last:S.last,seen:S.seen,zoom:S.zoom,guide:S.guide,map:S.map,outfit:S.outfit,decor:S.decor,tut:S.tut};
 }
 function save(){if(SIM)return;try{localStorage.setItem(KEY,JSON.stringify(saveData()))}catch(e){}}
 function awardOffline(now=Date.now()){
@@ -559,16 +644,63 @@ function popS(k){const t=POP[k];if(t===undefined)return 0;const e=(gameT-t)/.5;i
 function shockAt(x,y){if(!SIM)shock.push({x:x,y:y,t:0})}
 function burst(x,y,n,cols){if(SIM||REDUCED)return;for(let i=0;i<n;i++)parts.push({x,y,z:.4,vx:rnd(-2,2),vy:rnd(-2,2),vz:rnd(3,6),life:rnd(.6,1.1),c:pick(cols),g:9})}
 const dayIndex=()=>Math.floor(PS.time/180);
+/* ---------- daily objectives and achievements ----------
+   Three objectives a day, chosen from the day number so they survive a reload
+   and read the same on every device. They are claimed the moment they are met,
+   with a toast and coins, rather than needing a trip to a screen. Achievements
+   are one-off milestones and are checked in the same pass.
+
+   Everything lives on the plaza's own state, and an older save simply has none
+   of it - the day rolls over on first sight and the objectives begin then. */
+const OBJ=[
+  {id:'serve',n:d=>8+4*Math.min(d,6),  get:()=>PS.served||0},
+  {id:'earn', n:d=>120+90*Math.min(d,6),get:()=>Math.round(PS.earned||0)},
+  {id:'vip',  n:d=>1+Math.min(Math.floor(d/2),3),get:()=>PS.vips||0},
+  {id:'buy',  n:d=>2+Math.min(d,4),    get:()=>Object.keys(PS.b||{}).length+Object.values(PS.u||{}).reduce((a,b)=>a+b,0)}];
+const ACH=[
+  {id:'firstPlaza',ok:()=>S.pl.some(p=>p.done)},
+  {id:'served100', ok:()=>(PS.served||0)>=100},
+  {id:'perfect',   ok:()=>(PS.served||0)>=10&&PS.mood>=99.5},
+  {id:'allPlazas', ok:()=>S.maxP>=PLAZAS.length-1}];
+/* one VIP is a customer, not 'customers' - the other targets never reach 1 */
+const objLabel=e=>(e.id==='vip'&&e.t===1)?tr('o_vip1'):tr('o_'+e.id,fmt(e.t));
+const objReward=d=>Math.max(5,nice(PZ.pm*(25+18*Math.min(d,8))));
+function rollObjectives(day){
+  /* three different kinds, picked from the day so a reload shows the same set */
+  const pick3=[],n=OBJ.length;
+  for(let k=0;k<3;k++)pick3.push(OBJ[(day*3+k)%n]);   /* three in a row, so never the same twice */
+  const seen={};PS.obj=[];
+  for(const o of pick3){if(seen[o.id])continue;seen[o.id]=1;
+    PS.obj.push({id:o.id,t:o.n(day),at:o.get(),done:false})}
+  PS.objDay=day}
+function objProgress(e){const o=OBJ.find(x=>x.id===e.id);return o?Math.max(0,o.get()-e.at):0}
+function checkObjectives(){
+  if(SIM)return;
+  const day=dayIndex();
+  if(PS.objDay!==day||!Array.isArray(PS.obj))rollObjectives(day);
+  for(const e of PS.obj){
+    if(e.done||objProgress(e)<e.t)continue;
+    e.done=true;const r=objReward(day);PS.coins+=r;setMoney(false);
+    toast(tr('objDone',objLabel(e))+' +'+fmt(r));sfx('buy')}
+  PS.ach=PS.ach||{};
+  for(const a of ACH){if(PS.ach[a.id])continue;
+    let ok=false;try{ok=a.ok()}catch(_){}
+    if(ok){PS.ach[a.id]=1;toast(tr('achDone',tr('a_'+a.id)));sfx('buy')}}}
+
 function eventMult(){if(SIM)return 1;const day=dayIndex()%7,phase=PS.time%180;return (day===5||day===6)?1.5:day===3&&phase>=120?2:1}
 function pay(sp,amount,c){
   let tip=0;
   if(!SIM&&c){
     const score=Math.max(35,100-(c.waited||0)*1.25);
-    PS.mood=Math.round(PS.mood*.88+score*.12);PS.served++;
+    /* Keep the running average as a float. Rounding the stored value trapped it:
+       with a perfect score the next value is .88*mood+12, which only rounds above
+       mood while mood is 95 or less, so the rating used to climb back to 96% and
+       stick there for good. The display rounds instead. */
+    PS.mood=Math.min(100,PS.mood*.88+score*.12);PS.served++;if(c.vip)PS.vips=(PS.vips||0)+1;
     if(c.vip){amount*=1.5;toast(tr('special'))}
     if(score>=80){tip=Math.max(1,Math.round(amount*.1*score/100));PS.tips+=tip}
   }
-  amount=Math.round((amount+tip)*eventMult());sp.cash+=amount;earnAcc+=amount;sfx('coin');
+  amount=Math.round((amount+tip)*eventMult());sp.cash+=amount;earnAcc+=amount;PS.earned=(PS.earned||0)+amount;sfx('coin');
   if(!SIM&&c){const p=cashAt(sp);burst(p[0],p[1],c.vip?12:5,['#ffc93c','#fff4ce','#4fd39a']);if(tip>0&&!c.vip&&toastT<.5)toast(tr('tip',fmt(tip)))}
 }
 function collide(e){for(const o of OBS){const d=D(e.x,e.y,o[0],o[1]),m=o[2]+.3;if(d<m&&d>.0001){e.x=o[0]+(e.x-o[0])/d*m;e.y=o[1]+(e.y-o[1])/d*m}}
@@ -621,11 +753,19 @@ function buyPad(p){
 
 /* ---------- update ---------- */
 const keys={};let joy=null;
-function inputDir(){let sx=0,sy=0;
+/* Touch stick throttle. Nothing happens inside JOY_DEAD, so a resting thumb does not
+   twitch the player; past it the speed scales with how far the stick is pushed and
+   reaches full pace at JOY_FULL. JOY_MIN keeps the smallest useful push walking rather
+   than crawling. Without this the drag vector was normalised and every push, however
+   small, ran at full speed. Distances are CSS pixels from where the finger landed. */
+const JOY_DEAD=12,JOY_FULL=56,JOY_MIN=.28;
+function joyThrottle(m){return m<=JOY_DEAD?0:JOY_MIN+(1-JOY_MIN)*Math.min(1,(m-JOY_DEAD)/(JOY_FULL-JOY_DEAD))}
+function inputDir(){let sx=0,sy=0,th=1;
   if(keys.ArrowLeft||keys.a)sx-=1;if(keys.ArrowRight||keys.d)sx+=1;if(keys.ArrowUp||keys.w)sy-=1;if(keys.ArrowDown||keys.s)sy+=1;
-  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy;if(Math.hypot(dx,dy)>8){sx=dx;sy=dy}}
+  if(joy){const dx=joy.x-joy.ox,dy=joy.y-joy.oy,jt=joyThrottle(Math.hypot(dx,dy));
+    if(jt>0){sx=dx;sy=dy;th=jt}}
   if(!sx&&!sy)return null;const m=Math.hypot(sx,sy);sx/=m;sy/=m;
-  let wx=sx+sy*1.15,wy=sy*1.15-sx;const wm=Math.hypot(wx,wy);return[wx/wm,wy/wm]}
+  let wx=sx+sy*1.15,wy=sy*1.15-sx;const wm=Math.hypot(wx,wy);return[wx/wm,wy/wm,th]}
 function allCust(){const a=outs.slice();for(const sp of shops){for(const c of sp.q)a.push(c);for(const st of sp.st)if(st.c)a.push(st.c)}return a}
 function drive(c,pts,sp,dt){while(c.seg<pts.length){const p=pts[c.seg],d=D(c.x,c.y,p[0],p[1]);
   if(d>.01)c.ax=Math.abs(p[0]-c.x)>Math.abs(p[1]-c.y)?'x':'y';
@@ -633,18 +773,20 @@ function drive(c,pts,sp,dt){while(c.seg<pts.length){const p=pts[c.seg],d=D(c.x,c
   c.x+=(p[0]-c.x)/d*sp*dt;c.y+=(p[1]-c.y)/d*sp*dt;return false}return true}
 
 function update(dt){
-  PS.time+=dt;gameT+=dt;stockWarn=null;
+  PS.time+=dt;gameT+=dt;stockWarn=null;waterWarn=null;binWarn=null;
+  objT=(objT||0)+dt;if(objT>=1){objT=0;checkObjectives()}
   if(SIM){let n=0;for(const sp of shops){if(sp.t==='L'){if(!has('cash')&&sp.q.length&&sp.q[0].arr)n++;continue}
       for(let k=0;k<sp.n;k++)if(!has('h'+sp.t+k)&&sp.st[k].c&&sp.st[k].c.arr)n++}
     simF=.65/Math.max(1,n);simBot()}
   else playerUpdate(dt);
   tank.w=Math.min(tankCap(),tank.w+pumpRate()*dt);if(tank.dryT>0)tank.dryT-=dt;
+  waterT+=dt;if(waterT>=WATER_TURN_S){waterT=0;const u=waterUsers();if(u.length>1)waterTurn=(waterTurn+1)%u.length}
   /* washers */
   if(lau)for(let i=0;i<lau.n;i++){const w=washers[i],out='wout'+i;
     if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
     else{while(w.q.length<loadCap()&&w.inq.length){w.q.push(w.inq.shift());fly(w.q[w.q.length-1],LWX(i)-.8,8.0,.5,LWX(i),8.0,.6)}
       if(w.q.length){w.idle+=dt;if((w.q.length>=loadCap()||w.idle>.6)&&piles[out].length<24){
-        if(tank.w>=w.q.length){tank.w-=w.q.length;w.run=true;w.t=0}else tank.dryT=1.5}}}}
+        if(mayDraw('L',w.q.length)){tank.w-=w.q.length;tookWater('L');w.run=true;w.t=0}else tank.dryT=1.5}}}}
   /* depots refill */
   for(const d of depots){if(!depotLive(d.s))continue;d.t-=dt;if(d.t<=0){d.t=.4;const k='dep'+d.s;if(piles[k].length<14)piles[k].push(d.s)}}
   for(const sp of shops)sp.t==='L'?updLaundry(sp,dt):updShop(sp,dt);
@@ -694,9 +836,9 @@ function updShop(sp,dt){
     const hired=has('h'+sp.t+k),pd=padAt(sp,k),f=sf(hired,pd[0],pd[1],'h'+sp.t+k);
     if(!st.busy){
       if(S0.in&&!piles['rack'+sp.o].length){if(!stockWarn)stockWarn=sp;continue}
-      if(S0.w&&tank.w<S0.w){tank.dryT=1.5;continue}
+      if(S0.w&&!mayDraw(sp.t,S0.w)){tank.dryT=1.5;if(!waterWarn)waterWarn=sp;continue}
       if(f<=0)continue;
-      if(S0.in)piles['rack'+sp.o].pop();if(S0.w)tank.w-=S0.w;
+      if(S0.in)piles['rack'+sp.o].pop();if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
       st.busy=true;st.prog=0;
       if(c.pet){c.pet.st='table';c.pet.sp=sp;c.pet.k=k}
       st.run=!SIM&&!hired&&!!c.pet&&Math.random()<.22;
@@ -707,7 +849,9 @@ function updShop(sp,dt){
       st.prog+=dt*f/svcTime(sp);if(sp.t==='C'&&st.prog>.65)c.clean=true;
       if(st.run&&st.prog>.45){st.run=false;c.pet.st='run';c.pet.tt=0;toast(tr('h_dog'));sfx('bark')}
       if(st.prog>=1){
-        if(S0.bin&&lau)piles['bin'+sp.o].push(S0.bin);
+        if(S0.bin&&lau){const bk='bin'+sp.o,bd=PD[bk];
+          if(bd&&bd.cap!==undefined&&piles[bk].length>=bd.cap){if(!binWarn)binWarn=sp}
+          piles[bk].push(S0.bin)}
         pay(sp,price(sp)*(c.combo?1.5:1),c);st.busy=false;st.prog=0;st.c=null;
         if(c.pet)c.pet.st='follow';
         if(c.car){c.clean=true;c.seg=0;c.path=[[stX(sp,k),-3.4],[PB.x1+12,-3.4]];outs.push(c)}
@@ -723,7 +867,7 @@ function simBot(){
 
 function playerUpdate(dt){
   const dir=inputDir();
-  if(dir){player.x+=dir[0]*pSpeed()*dt;player.y+=dir[1]*pSpeed()*dt;player.wt+=dt;player.still=0;player.moving=true}
+  if(dir){const sp=pSpeed()*dir[2];player.x+=dir[0]*sp*dt;player.y+=dir[1]*sp*dt;player.wt+=dt*dir[2];player.still=0;player.moving=true}
   else{player.still+=dt;player.moving=false}
   collide(player);cam.x+=(player.x-cam.x)*Math.min(1,dt*6);cam.y+=(player.y-cam.y)*Math.min(1,dt*6);
   xferT-=dt;
@@ -808,7 +952,10 @@ function supplySrc(kind){
   return PD['dep'+kind]||null}
 function advice(){
   const st=player.stack,hk=k=>st.indexOf(k)>=0,A=(k,x,y,a,step)=>({k,x,y,a,step});
-  if(S.cur===0&&lau&&!has('cash')&&PS.coins===0&&!Object.values(PS.pp).some(v=>v>0)){
+  /* The six-step walkthrough normally runs only on an untouched first plaza.
+     Replaying it from the menu re-runs the same cascade wherever there is a
+     laundromat, so a player can be reminded of the loop at any point. */
+  if(lau&&(S.tut||(S.cur===0&&!has('cash')&&PS.coins===0&&!Object.values(PS.pp).some(v=>v>0)))){
     if(lau.cash>0)return A('h_cash',LCASH[0],LCASH[1],undefined,6);
     if(hk('cleanBag'))return A('h_bagServe',LCOUNT[0]+.7,LCOUNT[1],undefined,4);
     if(hk('dirtyBag')){const w=bestWasher(player.x);if(w)return A('h_dirty',LWX(w.w)-.8,8.0,undefined,2)}
@@ -825,6 +972,8 @@ function advice(){
   for(const sp of shops)if(sp.cash>=price(sp)*4){const c=cashAt(sp);return A('h_cash',c[0],c[1])}
   let bp=null;for(const p of visPads())if(PS.coins>=p.cost-(PS.pp[p.id]||0)&&(!bp||p.cost<bp.cost))bp=p;
   if(bp)return A('h_buy',bp.x,bp.y,padLabel(bp));
+  if(waterWarn)return A('h_water',TANK[0],TANK[1]);
+  if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
   if(stockWarn){const d=supplySrc(SHOPS[stockWarn.t].in);return d?A('h_stock',d.x,d.y):A('h_stock')}
   if(tank.dryT>0)return A('h_water');
   if(lau){for(let i=0;i<lau.n;i++)if(piles['wout'+i].length)return A('h_ready',LWX(i),9.1);
@@ -851,7 +1000,7 @@ function updHud(){
   $('upDot').hidden=![...UPG,...crewUpgrades()].some(u=>(u.sec==='crew'||secOn(u.sec))&&lvl(u.id)<u.n&&PS.coins>=upCost(u));
   const t=Math.floor((PS.time%180)/180*24*60+8*60)%(24*60),hours=Math.floor(t/60),mins=t%60;
   $('dayTime').textContent=tr('day',dayIndex()+1)+' · '+String(hours).padStart(2,'0')+':'+String(mins).padStart(2,'0');
-  $('satisfaction').textContent='★ '+PS.mood+'%';$('satisfaction').title=tr('happy');$('satisfaction').setAttribute('aria-label',tr('happy'));
+  $('satisfaction').textContent='★ '+Math.round(PS.mood)+'%';$('satisfaction').title=tr('happy');$('satisfaction').setAttribute('aria-label',tr('happy'));
   $('event').hidden=eventMult()===1;$('event').textContent=tr(eventMult()===2?'double':'rush');
   $('step').hidden=!curAdvice.step;$('step').textContent=curAdvice.step?tr('step',curAdvice.step):'';
   $('miniMap').hidden=!S.map;if(S.map)drawMini();
@@ -1254,10 +1403,12 @@ function draw(dt=.033){
     if(S.guide||tut||a.k==='h_dog'||a.k==='h_stock'||a.k==='h_station')badge(a.x,a.y,a.k==='h_dog'||a.k==='h_stock'?'#ff6f59':'#2a2740','!')}
   if(S.started){for(const sp of shops)if(sp.cash>=price(sp)*6){const c=cashAt(sp);badge(c[0],c[1],'#2a2740','coin')}
     for(const p of vp)if(PS.coins>=p.cost-(PS.pp[p.id]||0))badge(p.x,p.y,'#2f9f6f','+')}
-  if(joy){ctx.beginPath();ctx.arc(joy.ox,joy.oy,38,0,6.2832);ctx.fillStyle='rgba(42,39,64,.18)';ctx.fill();
+  if(joy){ctx.beginPath();ctx.arc(joy.ox,joy.oy,JOY_FULL,0,6.2832);ctx.fillStyle='rgba(42,39,64,.18)';ctx.fill();
     ctx.strokeStyle='rgba(255,245,225,.7)';ctx.lineWidth=2;ctx.stroke();
-    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy)||1,k=Math.min(m,38)/m;
-    ctx.beginPath();ctx.arc(joy.ox+dx*k,joy.oy+dy*k,16,0,6.2832);ctx.fillStyle='rgba(255,245,225,.85)';ctx.fill()}
+    const dx=joy.x-joy.ox,dy=joy.y-joy.oy,m=Math.hypot(dx,dy)||1,k=Math.min(m,JOY_FULL)/m;
+    /* knob brightens as the throttle opens, so the ring reads as a speed dial */
+    ctx.beginPath();ctx.arc(joy.ox+dx*k,joy.oy+dy*k,16,0,6.2832);
+    ctx.fillStyle='rgba(255,245,225,'+(.5+.35*joyThrottle(m)).toFixed(3)+')';ctx.fill()}
 }
 
 /* ---------- shell ---------- */
@@ -1323,6 +1474,25 @@ function upgradeDetail(u,l){if(l>=u.n)return tr('max');if(u.detail)return u.deta
   return pair(svcTime(sp).toFixed(1),(svcTime(sp)*.8).toFixed(1),'s');
 }
 function renderPanel(){const rows=$('rows');rows.textContent='';let sec=null;
+  /* Today's three objectives and the achievements, above the upgrades. They are
+     claimed automatically, so this is a progress board rather than a shop. */
+  if(!SIM&&Array.isArray(PS.obj)&&PS.obj.length){
+    rows.appendChild(el('h3','',tr('daily')));
+    for(const e of PS.obj){const row=el('div','row'),info=el('div','info');
+      info.appendChild(el('div','name',objLabel(e)));
+      info.appendChild(el('div','desc',Math.min(objProgress(e),e.t)+' / '+e.t));
+      const b=el('div','pips');const got=Math.min(e.t,objProgress(e));
+      for(let i=0;i<10;i++)b.appendChild(el('i',i<Math.round(10*got/e.t)?'on':''));
+      info.appendChild(b);row.appendChild(info);
+      const tag=el('button');tag.type='button';tag.disabled=true;
+      tag.textContent=e.done?tr('max'):fmt(objReward(PS.objDay||0));row.appendChild(tag);
+      rows.appendChild(row)}
+    rows.appendChild(el('h3','',tr('ach')));
+    for(const a of ACH){const row=el('div','row'),info=el('div','info');
+      info.appendChild(el('div','name',tr('a_'+a.id)));
+      const tag=el('button');tag.type='button';tag.disabled=true;
+      tag.textContent=(PS.ach&&PS.ach[a.id])?tr('max'):'—';
+      row.append(info,tag);rows.appendChild(row)}}
   for(const u of [...UPG,...crewUpgrades()]){if(u.sec!=='crew'&&!secOn(u.sec))continue;
     if(u.sec!==sec){sec=u.sec;rows.appendChild(el('h3','',['you','staff','water'].indexOf(sec)>=0?tr(sec):tr(sec)))}
     const l=lvl(u.id),cost=upCost(u),row=el('div','row'),info=el('div','info');
@@ -1335,15 +1505,25 @@ function renderPanel(){const rows=$('rows');rows.textContent='';let sec=null;
     else{b.appendChild(el('span','coin'));b.appendChild(document.createTextNode(' '+fmt(cost)));b.disabled=PS.coins<cost;
       b.addEventListener('click',()=>{if(PS.coins<cost)return;PS.coins-=cost;PS.u[u.id]=l+1;recalc();setMoney();sfx('buy');vib(15);save();renderPanel()})}
     row.append(info,b);rows.appendChild(row)}}
+const plazaPct=i=>{const st=S.pl[i];if(!st||!st.seqN)return null;
+  return Math.max(0,Math.min(100,Math.round(100*Object.keys(st.b||{}).length/st.seqN)))};
 function renderMaps(){const rows=$('mrows');rows.textContent='';
   PLAZAS.forEach((p,i)=>{const row=el('div','row'),info=el('div','info');info.appendChild(el('div','name',(i+1)+'. '+tr('p'+i)));
-    info.appendChild(el('div','desc',p.shops.map(s=>tr(s)).join(' · ')+(S.pl[i].done?' · '+tr('complete'):'')));
+    info.appendChild(el('div','desc',p.shops.map(s=>tr(s)).join(' · ')));
+    /* A plaza opens when the one before it is finished, and progress is how much
+       of its build-out has been bought. A plaza never visited has no denominator
+       yet, so it shows what unlocks it rather than a figure. */
+    const st=S.pl[i],pct=plazaPct(i);
+    info.appendChild(el('div','desc',
+      st.done?tr('complete'):
+      i>S.maxP?tr('unlockReq',i):
+      pct===null?'':tr('pctBuilt',pct)));
     const b=el('button');b.type='button';b.id='plz-'+i;
     if(i===S.cur){b.textContent=tr('here');b.disabled=true}else if(i>S.maxP){b.textContent=tr('locked');b.disabled=true}
     else{b.textContent=tr('go');b.addEventListener('click',()=>{save();enterPlaza(i);save();closeSheet();curAdvice=advice()})}
     row.append(info,b);rows.appendChild(row)})}
 let resetArmed=false;
-function renderMenu(){$('sndBtn').textContent=tr(S.snd?'on':'off');$('musBtn').textContent=tr(S.mus?'on':'off');$('guideBtn').textContent=tr(S.guide?'on':'off');$('miniBtn').textContent=tr(S.map?'on':'off');$('outfitSel').value=S.outfit;$('decorSel').value=S.decor;resetArmed=false;$('resetBtn').textContent=tr('restart')}
+function renderMenu(){$('replayBtn').textContent=tr(S.tut?'on':'off');$('sndBtn').textContent=tr(S.snd?'on':'off');$('musBtn').textContent=tr(S.mus?'on':'off');$('guideBtn').textContent=tr(S.guide?'on':'off');$('miniBtn').textContent=tr(S.map?'on':'off');$('outfitSel').value=S.outfit;$('decorSel').value=S.decor;resetArmed=false;$('resetBtn').textContent=tr('restart')}
 function fillLang(sel){sel.textContent='';for(const l of LANGS){const o=el('option','',l[1]);o.value=l[0];sel.appendChild(o)}sel.value=S.lang}
 function applyLang(){sceneDirty=true;document.documentElement.lang=S.lang;$('wrap').dir=S.lang==='ar'?'rtl':'ltr';
   $('upTxt').textContent=tr('upg');$('mapBtn').textContent=tr('plz');$('menuBtn').textContent=tr('menu');
@@ -1354,12 +1534,17 @@ function applyLang(){sceneDirty=true;document.documentElement.lang=S.lang;$('wra
   for(const id of ['startPrivacy','menuPrivacy','privacyTitle'])$(id).textContent=tr('privacy');
   $('privacyFrame').setAttribute('title',tr('privacy'));$('privacyClose').textContent=tr('privacyClose');
   $('langSel').value=$('langSel2').value=S.lang;SEQ=buildSeq();
-  const labels={lGuide:'guide',lMini:'mapLabel',lOutfit:'outfit',lDecor:'decor'};
+  const labels={lGuide:'guide',lMini:'mapLabel',lReplay:'replay',lOutfit:'outfit',lDecor:'decor'};
   for(const [id,k] of Object.entries(labels))$(id).textContent=tr(k);
   for(const [id,prefix] of [['outfitSel','look'],['decorSel','dec']])Array.from($(id).options).forEach((o,i)=>o.textContent=tr(prefix+i));
   $('zoomIn').setAttribute('aria-label',tr('zoomIn'));$('zoomOut').setAttribute('aria-label',tr('zoomOut'));$('miniMap').setAttribute('aria-label',tr('mapLabel'));renderMenu();
-  if(sheet==='panel')renderPanel();if(sheet==='maps')renderMaps();
-  curAdvice=advice();$('hint').textContent=tr(curAdvice.k,curAdvice.a)}
+  if(sheet==='panel')renderPanel();if(sheet==='maps')renderMaps();if(sheet==='menu')renderMenu();
+  curAdvice=advice();$('hint').textContent=tr(curAdvice.k,curAdvice.a);
+  /* The HUD and the menu's own toggles were left in the old language: the game is
+     paused while a sheet is open, so nothing redrew them, and the language picker
+     sits inside that very menu. updHud() also carries the day, the event banner
+     and the tutorial step. */
+  if(S.started)updHud()}
 function setLang(l){S.lang=l;applyLang();save()}
 
 function start(data){
@@ -1385,6 +1570,7 @@ $('resumeBtn').addEventListener('click',closeSheet);
 function changeZoom(f){if(!S.started||sheet)return;S.zoom=Math.round(Math.max(.65,Math.min(1.45,S.zoom+f))*100)/100;resize();save();updHud()}
 $('zoomIn').addEventListener('click',()=>changeZoom(.15));$('zoomOut').addEventListener('click',()=>changeZoom(-.15));
 $('guideBtn').addEventListener('click',()=>{S.guide=!S.guide;renderMenu();save()});
+$('replayBtn').addEventListener('click',()=>{S.tut=!S.tut;curAdvice=advice();renderMenu();save()});
 $('miniBtn').addEventListener('click',()=>{S.map=!S.map;renderMenu();updHud();save()});
 $('outfitSel').addEventListener('change',e=>{S.outfit=+e.target.value;save()});
 $('decorSel').addEventListener('change',e=>{S.decor=+e.target.value;save()});
@@ -1405,12 +1591,23 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){hiddenPause=true;joy=null;if(S.started)save();if(ac)ac.suspend().catch(()=>{})}
   else{hiddenPause=false;last=performance.now();if(S.started){const earned=awardOffline();if(earned)toast(tr('offNote',fmt(earned)));save()}if(ac&&S.started)ac.resume().catch(()=>{})}});
 window.addEventListener('pagehide',()=>{if(S.started)save()});
-cv.addEventListener('pointerdown',e=>{if(!S.started||sheet)return;audioOn();const r=cv.getBoundingClientRect();
+/* The first finger down owns the stick until it lifts. A second touch used to
+   take it over, and lifting that one dropped the stick entirely, so the finger
+   still pressed was ignored until it was released and pressed again. */
+cv.addEventListener('pointerdown',e=>{if(!S.started||sheet)return;audioOn();
+  if(joy)return;const r=cv.getBoundingClientRect();
   joy={id:e.pointerId,ox:e.clientX-r.left,oy:e.clientY-r.top,x:e.clientX-r.left,y:e.clientY-r.top};
   try{cv.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
 cv.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){const r=cv.getBoundingClientRect();joy.x=e.clientX-r.left;joy.y=e.clientY-r.top}});
-const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy=null};
+/* A release can arrive without the id we are holding, or never arrive at all:
+   a system gesture, a cancel that does not match, a capture that was refused.
+   The stick used to stay held and the player kept running, so treat any release
+   as ours once no pointer is left down on the canvas. */
+const endJoy=e=>{if(!joy)return;
+  if(e.pointerId===joy.id||!cvHasPointer(joy.id))joy=null};
+function cvHasPointer(id){try{return cv.hasPointerCapture(id)}catch(_){return false}}
 cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+cv.addEventListener('lostpointercapture',e=>{if(joy&&e.pointerId===joy.id)joy=null});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 
 window.__paceSim=function(pi,gamma,maxH,m){SIM=true;S.pl[pi]=newPS();if(gamma)PLAZAS[pi].g=gamma;if(m)PLAZAS[pi].m=m;
