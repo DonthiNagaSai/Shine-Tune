@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#b7dba0">
 <meta name="description" content="One washer. One empty lot. Build the busiest plaza in town.">
 <style>
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+/* border-box matters here: :root carries both height:100% and the safe-area
+   padding, so under content-box the insets are added to the height and the page
+   ends up taller than the screen and shifted down by the status bar. Everything
+   inside is overflow:hidden, so that surplus is unreachable and the bottom of a
+   tall sheet - its close button included - sits below the glass. */
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 html,body{margin:0;height:100%}
 img{max-width:100%}
 [hidden]{display:none!important}

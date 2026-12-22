@@ -60,3 +60,17 @@ assert.equal(far,dragFor(300,1),'past full throw the speed stops rising');
 assert(near<far*.6,'a small push is clearly slower than a full one');
 assert.equal(t.joyThrottle(0),0);assert.equal(t.joyThrottle(1000),1);
 console.log('PASS: touch stick is analogue -',[near,mid,far].map(v=>v.toFixed(2)).join(' < '));
+
+/* ---------- built page box model ----------
+   :root carries height:100% and the safe-area padding. Under content-box the
+   insets are added to the height, so the page grows taller than the screen and
+   shifts down by the status bar; everything inside is overflow:hidden, so a tall
+   sheet's lower edge and its close button end up below the glass and out of
+   reach. Guard the border-box that keeps the page the size of the screen. */
+const built=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const rootRule=(built.match(/:root\{[^}]*safe-area-inset-top[^}]*\}/)||[''])[0];
+assert(rootRule,'built page sets safe-area padding on :root');
+assert(/box-sizing:\s*border-box/.test(rootRule),
+  'the :root safe-area rule must be border-box, or the page outgrows the screen');
+assert(/html,body\{[^}]*height:100%/.test(built),'html and body still fill the screen');
+console.log('PASS: built page keeps the safe-area padding inside the screen');
