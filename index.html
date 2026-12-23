@@ -1000,13 +1000,19 @@ function advice(){
   if(hk('cleanBag'))return A(has('cash')?'h_bag':'h_bagServe',LCOUNT[0]+.7,LCOUNT[1]);
   for(const it of st){const r=rackNeed(it);if(r)return A('h_supply',PD[r.p].x,PD[r.p].y)}
   for(const it of st){const d=PD['dep'+it];if(d)return A('h_return',d.x,d.y)}
+  /* Anything that has stopped a shop dead comes before the optional errands.
+     These three used to sit below "collect your coins" and "you can afford
+     this", both of which are available almost all the time, so a player whose
+     car wash had run out of towels was told to pick up cash while cars queued
+     up outside and both bays sat jammed with a car that could never be washed.
+     A blocked shop earns nothing, so it is always the more useful thing to say. */
+  if(waterWarn)return A('h_water',TANK[0],TANK[1]);
+  if(stockWarn){const d=supplySrc(SHOPS[stockWarn.t].in);return d?A('h_stock',d.x,d.y):A('h_stock')}
+  if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
+  if(tank.dryT>0)return A('h_water');
   for(const sp of shops)if(sp.cash>=price(sp)*4){const c=cashAt(sp);return A('h_cash',c[0],c[1])}
   let bp=null;for(const p of visPads())if(PS.coins>=p.cost-(PS.pp[p.id]||0)&&(!bp||p.cost<bp.cost))bp=p;
   if(bp)return A('h_buy',bp.x,bp.y,padLabel(bp));
-  if(waterWarn)return A('h_water',TANK[0],TANK[1]);
-  if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
-  if(stockWarn){const d=supplySrc(SHOPS[stockWarn.t].in);return d?A('h_stock',d.x,d.y):A('h_stock')}
-  if(tank.dryT>0)return A('h_water');
   if(lau){for(let i=0;i<lau.n;i++)if(piles['wout'+i].length)return A('h_ready',LWX(i),9.1);
     if(piles.hamper.length&&totalWRoom()>0)return A('h_hamper',LHAMP[0],LHAMP[1]);
     if(!has('cash')&&piles.counter.length&&lau.q.length)return A('h_serve',LSERVE[0],LSERVE[1])}
