@@ -299,22 +299,15 @@ function restoreLive(L){
        start idle instead and pick the next job up on the following frame. */
     for(const sv of (L.staff||[])){if(!sv)continue;const w=staff.find(x=>x.id===sv.id);if(!w)continue;
       if(typeof sv.x==='number'&&typeof sv.y==='number'){w.x=sv.x;w.y=sv.y}
-      /* Only what a washer can actually take comes back into their arms.
-         Handing a runner its clean laundry back and then starting it idle let
-         it pick up a load-the-washer job and put the clean bag straight in; a
-         washer turns dirtyBag into cleanBag and has no answer for a cleanBag,
-         so it pushed undefined into the output pile and the next draw threw.
-         Anything already finished goes where finished work goes instead. */
+      /* Their arms come back empty, every item sent where that kind of item
+         belongs. Giving them back what they held meant it sat at the bottom of
+         the stack while they took an unrelated errand, so it was handed over
+         last, wherever that errand happened to end: a dirty bag onto the clean
+         counter, or a clean towel offered to a washer that would never take
+         it, for as long as the plaza ran. */
       if(Array.isArray(sv.stack))for(const it of sv.stack){
         if(typeof it!=='string')continue;
-        if(CLEANED[it]){w.stack.push(it);continue}          /* still needs washing */
-        const r=rackNeed(it);                                /* a shop waiting for it */
-        if(r&&piles[r.p]){piles[r.p].push(it);continue}
-        if(it==='cleanBag'&&piles.counter){piles.counter.push(it);continue}
-        const d=PD['dep'+it];if(d&&piles['dep'+it]){piles['dep'+it].push(it);continue}
-        /* Everywhere is full, so they keep hold of it and deliver it later.
-           Safe now that a washer refuses anything it cannot clean. */
-        w.stack.push(it)}
+        const d=homeFor(it);if(d)sinkAdd(d,it)}
       w.st='idle';w.job=null;w.wt=0;w.dropT=0}
     (L.shops||[]).forEach(s=>{const sp=shops.find(x=>x.t===s.t&&x.o===s.o);if(!sp)return;
       sp.q=(s.q||[]).map(c=>Object.assign(mkCust(sp),c,{sp,path:null}));
@@ -556,7 +549,14 @@ const sinkRoom=r=>r.w!==undefined?wRoom(r.w):(PD[r.p]?PD[r.p].cap-piles[r.p].len
    in meant pushing undefined into its output pile when the cycle finished,
    which is a crash the moment that pile is drawn or picked up. */
 function sinkAdd(r,kind){if(r.w!==undefined){if(!CLEANED[kind])return false;washers[r.w].inq.push(kind);washers[r.w].idle=0}
-  else piles[r.p].push(kind);return true}
+  else{/* Every drop point lists what it takes, and now it is actually asked.
+          A hand carrying a leftover from before a reload finished its errand,
+          then offered that leftover at the same place, which is how a dirty
+          bag ended up sitting on the clean laundry counter. */
+    const d=PD[r.p];if(!d||!piles[r.p])return false;
+    if(d.acc&&d.acc.indexOf(kind)<0)return false;
+    piles[r.p].push(kind)}
+  return true}
 function count(key,kinds){let n=0;const p=piles[key]||[];for(const it of p)if(kinds.indexOf(it)>=0)n++;return n}
 const needL=()=>1+((Math.random()*Math.min(2+(lau?lau.n:1)/2,5))|0);
 function mkCust(sp){
@@ -762,9 +762,23 @@ function playerUpdate(dt){
 }
 
 /* ---------- staff ---------- */
-function rackNeed(kind){let b=null,bs=-1;for(const sp of shops){const S0=SHOPS[sp.t];if(!sp.n||S0.in!==kind)continue;
-  const k='rack'+sp.o,d=PD[k];if(!d)continue;const room=d.cap-piles[k].length;if(room<=0)continue;
+function rackNeed(kind,force){let b=null,bs=-1;for(const sp of shops){const S0=SHOPS[sp.t];if(!sp.n||S0.in!==kind)continue;
+  const k='rack'+sp.o,d=PD[k];if(!d||!piles[k])continue;const room=d.cap-piles[k].length;if(room<=0&&!force)continue;
   const sc=1-piles[k].length/d.cap;if(sc>bs){bs=sc;b={p:k}}}return b}
+/* Where a given item belongs, whatever errand the hand holding it is on.
+   Used when someone is holding something the place they are standing will not
+   take: sending it to the right place is always better than offering it over
+   and over, which froze that hand and starved whatever it supplied. */
+function homeFor(kind){
+  if(CLEANED[kind]){const w=bestWasher();if(w)return w}      /* still dirty */
+  let r=rackNeed(kind);if(r)return r;                        /* a shop is waiting */
+  if(kind==='cleanBag'&&piles.counter)return{p:'counter'};
+  if(PD['dep'+kind]&&piles['dep'+kind])return{p:'dep'+kind};
+  if(CLEANED[kind]){                                         /* washers all busy */
+    if(kind==='dirtyBag'&&piles.hamper)return{p:'hamper'};
+    for(const sp of shops)if(SHOPS[sp.t].bin&&piles['bin'+sp.o])return{p:'bin'+sp.o}}
+  r=rackNeed(kind,1);if(r)return r;      /* the right rack, full: one over is fine */
+  return null}
 const urg=dst=>{if(dst.w!==undefined)return 1;const d=PD[dst.p];if(!d)return .5;return Math.max(.06,1-piles[dst.p].length/d.cap)};
 function chooseJob(h){
   const c=[],all=h.type==='all',cap=all?carryCap():sCap(h),wr=totalWRoom();
@@ -805,7 +819,12 @@ function updStaff(h,dt){
            and dropping the item when the destination refused it destroyed
            whatever the hand was holding. */
         if(sinkRoom(j.dst)>0){const it=h.stack[h.stack.length-1];
-          if(sinkAdd(j.dst,it)){h.stack.pop();fly(it,h.x,h.y,1,p[0],p[1],.6);h.stuck=0}}
+          if(sinkAdd(j.dst,it)){h.stack.pop();fly(it,h.x,h.y,1,p[0],p[1],.6);h.stuck=0}
+          else{/* This place will not take it. Put it where it does belong, and
+                  let go either way so the hand can never stall on one item. */
+            const alt=homeFor(it);
+            if(alt&&sinkAdd(alt,it)){const q=sinkPos(alt);fly(it,h.x,h.y,1,q[0],q[1],.6)}
+            h.stack.pop();h.stuck=0}}
         else{h.stuck+=.1;if(h.stuck>2){h.stuck=0;const alt=j.wash?bestWasher():rackNeed(j.kinds[0]);if(alt)j.dst=alt}}}
       if(!h.stack.length){h.st='idle';h.wait=.15}}
     else walk(h,p[0],p[1],sp,dt)}}

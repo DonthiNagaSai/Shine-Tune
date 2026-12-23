@@ -390,14 +390,66 @@ t.enterPlaza(0);
    let n=t.getStaff().reduce((m,s)=>m+s.stack.filter(x=>x==='cleanTowel').length,0);
    for(const k in P)n+=P[k].filter(x=>x==='cleanTowel').length;
    return n};
+ /* The dirty bag is counted the same way, washer queues included, since that
+    is where a bag waiting to be washed properly belongs. */
+ const bagsNow=()=>{const P=t.getPiles();
+   let n=t.getStaff().reduce((m,s)=>m+s.stack.filter(x=>x==='dirtyBag').length,0);
+   for(const k in P)n+=P[k].filter(x=>x==='dirtyBag').length;
+   for(const w of t.getWashers())n+=w.q.filter(x=>x==='dirtyBag').length+w.inq.filter(x=>x==='dirtyBag').length;
+   return n};
  const snap=t.liveState();
  const inSnap=Object.values(snap.piles||{}).reduce((n,a)=>n+a.filter(x=>x==='cleanTowel').length,0)
    +(snap.staff||[]).reduce((n,s)=>n+(s.stack||[]).filter(x=>x==='cleanTowel').length,0);
+ const bagsSnap=bagsNow();
  t.enterPlaza(0);t.restoreLive(snap);
- assert(t.getStaff()[0].stack.includes('dirtyBag'),'laundry still to wash stays in their arms');
- assert(!t.getStaff()[0].stack.includes('cleanTowel'),'a finished towel is not mixed into a wash load');
+ /* Nobody comes back holding anything. A kept item sat at the bottom of the
+    stack while its owner took an unrelated errand, and was then handed over
+    wherever that errand ended. */
+ assert.equal(t.getStaff().reduce((n,s)=>n+s.stack.length,0),0,'a reload leaves nobody holding anything');
  assert.equal(towelsNow(),inSnap,'no finished towel is destroyed by the reload');
+ assert.equal(bagsNow(),bagsSnap,'no washing still to do is destroyed by the reload');
  console.log('PASS: hired hands keep what they carry across a reload -',before,'items placed');
+}
+
+/* ---- the clean counter refuses laundry that is still dirty ----
+   A hand that came back from a reload still holding a dirty bag finished its
+   errand and then offered that bag at the same place, so a dirty bag ended up
+   sitting on the clean laundry counter. Every drop point says what it takes;
+   now it is actually asked. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','lr1','lr2'])ps.b[k]=1;
+ t.recalc();
+ const piles=t.getPiles();
+ piles.counter.length=0;
+ assert.equal(t.sinkAdd({p:'counter'},'dirtyBag'),false,'the counter turns dirty laundry away');
+ assert.equal(piles.counter.length,0,'and nothing was put there');
+ assert.equal(t.sinkAdd({p:'counter'},'cleanBag'),true,'finished laundry still goes on the counter');
+ assert.equal(piles.counter.length,1,'and it is there');
+ console.log('PASS: the clean counter refuses laundry that is still dirty');
+}
+
+/* ---- nobody can be stalled by something they cannot put down ----
+   A washer refuses what it cannot clean, which is right, but a hand that kept
+   offering it the same clean towel stood there for the rest of the game and
+   the car wash ran dry waiting for that towel. Put the hand in exactly that
+   position and give it a full minute to work the towel out of its arms. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','tr1','tr2'])ps.b[k]=1;
+ t.recalc();
+ assert(t.getStaff().length>0,'the plaza has hired hands');
+ const h=t.getStaff()[0],c=t.coords();
+ h.stack=['cleanTowel'];h.st='toDst';h.dropT=0;h.stuck=0;
+ h.job={src:'hamper',kinds:['dirtyBag'],wash:1,dst:{w:0}};
+ h.x=c.LWX(0)-.8;h.y=8.0;
+ let heldFor=0;
+ for(let i=0;i<60*60;i++){t.update(.05);
+   if(h.stack.indexOf('cleanTowel')>=0)heldFor+=.05;else break}
+ assert(heldFor<30,'the towel leaves their arms instead of being offered forever');
+ console.log('PASS: nobody is stalled holding something a washer will not take -',heldFor.toFixed(1),'s');
 }
 
 /* ---- a customer that cannot reach its spot is recovered ----
