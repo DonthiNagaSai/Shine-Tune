@@ -171,21 +171,34 @@ const tankCap=()=>20+15*lvl('tank'),pumpRate=()=>.8+.7*lvl('pump');
    other shops, so when water ran short the washers took it first and a car wash
    or salon could sit blocked for as long as laundry kept arriving. Each water
    user now takes a turn: whoever holds the turn may always draw, and the others
-   only while the tank is comfortably full. The turn passes as soon as its holder
-   draws, and on a timer as well, so an idle shop never holds the rest up. */
-let waterTurn=0,waterT=0;
-const WATER_SHARE=.35,WATER_TURN_S=2;
+   only while enough is left for the holder's own next draw. The turn passes as
+   soon as its holder draws, and on a timer as well, so an idle shop never holds
+   the rest up.
+   The reserve used to be a flat 35% of capacity, which starved the shops with a
+   big draw: a washer load empties the tank below that mark and the pump refills
+   at under a unit a second, so a car wash asking for three units was blocked
+   almost always, its queue filled to the cap, and no new cars arrived at all.
+   Holding back exactly what the turn-holder needs keeps every user moving
+   whatever the tank's size. */
+let waterTurn=0,waterT=0,waterHold=0;
+/* A turn lasts WATER_TURN_S, but it is not given up until its holder could
+   actually draw — capped at WATER_HOLD_MAX so a shop with a big draw cannot sit
+   on the tap and starve the shops that only need a unit or two. */
+const WATER_TURN_S=2,WATER_HOLD_MAX=6;
 function waterUsers(){const u=[];
   if(lau&&lau.n)u.push('L');
   for(const sp of shops){if(sp.t==='L'||!sp.n)continue;if(SHOPS[sp.t].w)u.push(sp.t)}
   return u}
+/* what one draw by this user costs: a washer takes a whole load, a shop its own w */
+const drawNeed=t=>t==='L'?loadCap():((SHOPS[t]&&SHOPS[t].w)||0);
 function mayDraw(who,need){
   if(tank.w<need)return false;
   const u=waterUsers();if(u.length<2)return true;
-  if(u[waterTurn%u.length]===who)return true;
-  return tank.w-need>=tankCap()*WATER_SHARE}
+  const holder=u[waterTurn%u.length];
+  if(holder===who)return true;
+  return tank.w-need>=drawNeed(holder)}
 function tookWater(who){const u=waterUsers();if(u.length<2)return;
-  if(u[waterTurn%u.length]===who)waterTurn=(waterTurn+1)%u.length}
+  if(u[waterTurn%u.length]===who){waterTurn=(waterTurn+1)%u.length;waterHold=0}}
 const svcTime=sp=>SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'));
 const price=sp=>Math.round(PZ.pm*SHOPS[sp.t].p*Math.pow(1.38,lvl(sp.t+'price')));
 const nice=c=>{if(c<100)return Math.max(5,Math.round(c/5)*5);const m=Math.pow(10,Math.floor(Math.log10(c))-1);return Math.round(c/m)*m};
@@ -272,7 +285,15 @@ function restoreLive(L){
     (L.shops||[]).forEach(s=>{const sp=shops.find(x=>x.t===s.t&&x.o===s.o);if(!sp)return;
       sp.q=(s.q||[]).map(c=>Object.assign(mkCust(sp),c,{sp,path:null}));
       (s.st||[]).forEach((st,k)=>{const d=sp.st[k];if(!d||!st)return;
-        d.c=st.c?Object.assign(mkCust(sp),st.c,{sp,path:null}):null;
+        if(st.c){const c=Object.assign(mkCust(sp),st.c,{sp,path:null});
+          /* A car at a bay drives in along a route built when it was waved in.
+             Dropping that route and leaving the car part-way through its drive
+             crashed the next frame, and a crash inside the loop stops the game
+             for good: the app opens to a frozen picture. Rebuild the route. */
+          if(c.car){c.path=[[stX(sp,k),-3.4],[stX(sp,k),sp.by]];
+            c.seg=Math.max(0,Math.min(c.path.length,+st.c.seg||0))}
+          d.c=c}
+        else d.c=null;
         d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
     return true
   }catch(e){return false}}
@@ -546,7 +567,10 @@ function inputDir(){let sx=0,sy=0,th=1;
   if(!sx&&!sy)return null;const m=Math.hypot(sx,sy);sx/=m;sy/=m;
   let wx=sx+sy*1.15,wy=sy*1.15-sx;const wm=Math.hypot(wx,wy);return[wx/wm,wy/wm,th]}
 function allCust(){const a=outs.slice();for(const sp of shops){for(const c of sp.q)a.push(c);for(const st of sp.st)if(st.c)a.push(st.c)}return a}
-function drive(c,pts,sp,dt){while(c.seg<pts.length){const p=pts[c.seg],d=D(c.x,c.y,p[0],p[1]);
+/* A car with no route left is simply where it needs to be. Restoring a save
+   used to hand this a null path and throw, which killed the frame loop. */
+function drive(c,pts,sp,dt){if(!pts||!pts.length)return true;
+  while(c.seg<pts.length){const p=pts[c.seg],d=D(c.x,c.y,p[0],p[1]);
   if(d>.01)c.ax=Math.abs(p[0]-c.x)>Math.abs(p[1]-c.y)?'x':'y';
   if(d<=sp*dt){c.x=p[0];c.y=p[1];c.seg++;if(c.seg>=pts.length)return true;continue}
   c.x+=(p[0]-c.x)/d*sp*dt;c.y+=(p[1]-c.y)/d*sp*dt;return false}return true}
@@ -559,7 +583,14 @@ function update(dt){
     simF=.65/Math.max(1,n);simBot()}
   else playerUpdate(dt);
   tank.w=Math.min(tankCap(),tank.w+pumpRate()*dt);if(tank.dryT>0)tank.dryT-=dt;
-  waterT+=dt;if(waterT>=WATER_TURN_S){waterT=0;const u=waterUsers();if(u.length>1)waterTurn=(waterTurn+1)%u.length}
+  /* The turn only moves on once its holder could actually have drawn. Rotating
+     on the clock alone let the user with the smaller draw take every refill:
+     a washer needs a unit or two and a car wash three, so the tank never grew
+     to three before the turn passed back to the washers. */
+  waterT+=dt;waterHold+=dt;
+  if(waterT>=WATER_TURN_S){waterT=0;const u=waterUsers();
+    if(u.length>1&&(tank.w>=drawNeed(u[waterTurn%u.length])||waterHold>=WATER_HOLD_MAX)){
+      waterTurn=(waterTurn+1)%u.length;waterHold=0}}
   /* washers */
   if(lau)for(let i=0;i<lau.n;i++){const w=washers[i],out='wout'+i;
     if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
@@ -1196,7 +1227,11 @@ function resize(){const r=cv.getBoundingClientRect();if(r.width<=0||r.height<=0)
   baseZ=clamp(Math.max(.9,Math.min(1.9,Math.min(W,H*1.25)/430))*S.zoom,.58,2.45);
   viewSnap=true;sceneDirty=true}
 let last=0,slow=0;
-function frame(ts){const raw=(ts-last)/1000||0,dt=Math.min(.05,raw);last=ts;
+function frame(ts){
+  /* last resort: if the page is visible but we still think it is hidden, a
+     resume event went missing, so wake here rather than freeze for good */
+  if(hiddenPause&&!document.hidden)wakeNow();
+  const raw=(ts-last)/1000||0,dt=Math.min(.05,raw);last=ts;
   const run=S.started&&!sheet&&!hiddenPause;
   if(run){update(dt);musicTick();if(raw>.03&&raw<.5){slow+=Math.min(.08,raw);if(slow>3&&DCAP>1){DCAP=Math.max(1,DCAP-.5);slow=0;resize()}}else slow=Math.max(0,slow-raw*.5)}
   if(W>0&&H>0&&!hiddenPause&&(run||sceneDirty)){draw(dt);sceneDirty=false}requestAnimationFrame(frame)}
@@ -1366,9 +1401,24 @@ window.addEventListener('keydown',e=>{const k=e.key.length===1?e.key.toLowerCase
 window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;joy=null});
 document.addEventListener('backbutton',e=>{e.preventDefault();back()});
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){hiddenPause=true;joy=null;if(S.started)save();if(ac)ac.suspend().catch(()=>{})}
-  else{hiddenPause=false;last=performance.now();if(S.started){const earned=awardOffline();if(earned)toast(tr('offNote',fmt(earned)));save()}if(ac&&S.started)ac.resume().catch(()=>{})}});
+/* Going away and coming back.
+   The pause flag used to be cleared only by the 'visible' half of
+   visibilitychange. Android does not always deliver that event when it brings a
+   stopped WebView back, and a flag left set stops both the update and the draw
+   for good: the game keeps running its frame loop but shows a frozen picture
+   and answers nothing, which reads as "the app won't open". Waking is now
+   idempotent, every signal a platform might send is listened for, and frame()
+   checks document.hidden itself so a missed event repairs on the next frame. */
+function sleepNow(){if(hiddenPause)return;hiddenPause=true;joy=null;for(const k in keys)keys[k]=false;
+  if(S.started)save();if(ac)ac.suspend().catch(()=>{})}
+function wakeNow(){if(!hiddenPause)return;hiddenPause=false;last=performance.now();sceneDirty=true;
+  if(S.started){const earned=awardOffline();if(earned)toast(tr('offNote',fmt(earned)));save()}
+  if(ac&&S.started)ac.resume().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)sleepNow();else wakeNow()});
+for(const ev of ['focus','pageshow'])window.addEventListener(ev,()=>{if(!document.hidden)wakeNow()});
+/* Capacitor's own lifecycle events, for the case where the web ones go missing */
+document.addEventListener('resume',()=>wakeNow());
+document.addEventListener('pause',()=>sleepNow());
 window.addEventListener('pagehide',()=>{if(S.started)save()});
 /* The first finger down owns the stick until it lifts. A second touch used to
    take it over, and lifting that one dropped the stick entirely, so the finger

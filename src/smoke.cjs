@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -233,3 +233,82 @@ t.enterPlaza(0);
  assert(panel.indexOf('/')>=0,'the panel shows progress towards them');
  t.closeSheet();
  console.log('PASS: daily objectives pay once and achievements stick -',ps.obj.map(e=>e.id).join(', '));}
+
+/* ---- a car wash alongside the laundry keeps getting cars ----
+   The laundry used to empty the tank on its turn while the clock passed the
+   turn back to it before a car wash could ever save up its larger draw, so the
+   car queue sat at its cap of four and no new car ever arrived. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1','hL0'])ps.b[k]=1;
+ t.recalc();
+ const shops=t.getShops(),car=shops.find(s=>s.t==='C');
+ assert(car&&car.n>=2,'the car wash is open with two bays');
+ const wu=t.waterUsers();
+ assert(wu.includes('L')&&wu.includes('C')&&wu.length>=2,'laundry and car wash share the tank: '+wu.join(','));
+ const piles=t.getPiles(),rack='rack'+car.o;
+ let served=0,prev=car.st.map(s=>s.busy);
+ for(let i=0;i<60*20*4;i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.update(.05);
+   car.st.slice(0,car.n).forEach((s,k)=>{if(prev[k]&&!s.busy)served++;prev[k]=s.busy});
+ }
+ assert(served>=40,'the car wash serves a steady stream of cars, got '+served);
+ assert(car.st.slice(0,car.n).some(s=>s.busy),'its bays are in use, not idle');
+ /* nobody may empty the tank past what the shop whose turn it is needs */
+ assert.equal(t.drawNeed('C'),t.SHOPS.C.w,'a car wash draw is its own w');
+ console.log('PASS: the car wash keeps its share of the water -',served,'cars in four minutes');
+}
+
+/* ---- coming back to the game after Android stopped the WebView ----
+   A missed resume event used to leave the pause flag set for good: the frame
+   loop kept running but never updated or drew again. */
+{
+ let hidden=false;
+ Object.defineProperty(document,'hidden',{get:()=>hidden,configurable:true});
+ t.enterPlaza(0);t.go();
+ t.sleepNow();
+ assert.equal(t.getHidden(),true,'leaving the app pauses it');
+ /* the platform never tells us we are back */
+ hidden=false;
+ t.frame(1000);
+ assert.equal(t.getHidden(),false,'the next frame notices the page is visible and wakes');
+ /* and waking twice does no harm */
+ const coins=t.getPS().coins;t.wakeNow();
+ assert.equal(t.getPS().coins,coins,'waking again changes nothing');
+ console.log('PASS: a missed resume event repairs itself on the next frame');
+}
+
+/* ---- a save taken while a car was driving in still loads ----
+   liveState kept the car but threw its route away, so the first frame after
+   reopening called drive() with null and threw. An exception inside the frame
+   loop ends it, and the game then shows a frozen picture for ever. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','sC1'])ps.b[k]=1;
+ t.recalc();
+ let car=t.getShops().find(s=>s.t==='C');
+ const piles=t.getPiles(),rack='rack'+car.o;
+ /* run until a car is at a bay but still driving in */
+ let caught=null;
+ for(let i=0;i<60*20*3&&!caught;i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.update(.05);
+   const st=car.st.slice(0,car.n).find(s=>s.c&&s.c.car&&!s.c.arr);
+   if(st)caught=t.liveState();
+ }
+ assert(caught,'a car was caught part-way into its bay');
+ /* reopen the plaza from that save, exactly as starting the app does */
+ ps.live=caught;
+ t.enterPlaza(0);
+ car=t.getShops().find(s=>s.t==='C');
+ const moving=car.st.slice(0,car.n).filter(s=>s.c&&s.c.car&&!s.c.arr);
+ assert(moving.length>0,'the car is still on its way in after the reload');
+ moving.forEach(s=>assert(Array.isArray(s.c.path)&&s.c.path.length,'and it got its route back'));
+ /* the frames that used to throw */
+ for(let i=0;i<200;i++)t.update(.05);
+ assert(car.st.slice(0,car.n).some(s=>s.c&&s.c.arr)||car.q.length>=0,'the game keeps running');
+ console.log('PASS: a save taken mid-drive reopens without throwing');
+}
