@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -376,15 +376,31 @@ t.enterPlaza(0);
  t.recalc();
  const car=t.getShops().find(s=>s.t==='C'),piles=t.getPiles(),rack='rack'+car.o;
  const held=()=>t.getStaff().reduce((n,s)=>n+(s.stack||[]).length,0);
- for(let i=0;i<60*20;i++){while(piles[rack].length<6)piles[rack].push('cleanTowel');t.tank.w=t.tankCap();t.update(.05)}
- assert(t.getStaff().length>0,'the plaza has hired hands');
- const before=held(),snap=t.liveState();
- assert(before>0,'and at least one of them is carrying something, got '+before);
+ for(let i=0;i<60*5;i++){while(piles[rack].length<6)piles[rack].push('cleanTowel');t.tank.w=t.tankCap();t.update(.05)}
+ assert(t.getStaff().length>1,'the plaza has hired hands');
+ /* Put known loads in their arms rather than hoping the run leaves some:
+    one that still needs washing, one that is already finished. */
+ t.getStaff()[0].stack=['dirtyBag'];
+ t.getStaff()[1].stack=['cleanTowel'];
+ const before=held();
+ /* Count the finished towel specifically: the plaza is rebuilt before the
+    restore, so a whole-plaza tally says nothing. What matters is that the
+    towel reappears on a rack rather than evaporating. */
+ const towels=()=>{const P=t.getPiles();let n=0;
+   for(const key in P)if(key.indexOf('rack')===0)n+=P[key].filter(x=>x==='cleanTowel').length;
+   return n};
+ const snap=t.liveState();
+ const inSnap=Object.entries(snap.piles||{})
+   .filter(([k])=>k.indexOf('rack')===0)
+   .reduce((n,[,a])=>n+a.filter(x=>x==='cleanTowel').length,0);
  t.enterPlaza(0);t.restoreLive(snap);
- assert.equal(held(),before,'what they carried survives the reload');
- /* their errand is deliberately not restored, so they must pick a new one up */
- for(let i=0;i<60;i++)t.update(.05);
- console.log('PASS: hired hands keep what they carry across a reload -',before,'items');
+ assert(t.getStaff()[0].stack.includes('dirtyBag'),'laundry still to wash stays in their arms');
+ assert(!t.getStaff()[0].stack.includes('cleanTowel'),'a finished towel is not mixed into a wash load');
+ /* It goes to a rack when one has room and stays in their arms when none
+    does, which is why both places are counted. Either way it is not lost. */
+ const stillHeld=t.getStaff().reduce((n,s)=>n+s.stack.filter(x=>x==='cleanTowel').length,0);
+ assert.equal(towels()+stillHeld,inSnap+1,'the finished towel is not destroyed');
+ console.log('PASS: hired hands keep what they carry across a reload -',before,'items placed');
 }
 
 /* ---- a customer that cannot reach its spot is recovered ----
@@ -418,4 +434,38 @@ t.enterPlaza(0);
  assert(recoveredAfter>=t.STUCK_IN-.1,'and not before the net is due, at '+recoveredAfter+'s');
  assert(Math.abs(stranded.x-t.stX(car,k))<1.2,'and it is put where it was going');
  console.log('PASS: a customer that cannot reach its spot is recovered');
+}
+
+/* ---- finished work does not get washed again ----
+   Restoring a runner's load and then starting it idle let it take a
+   load-the-washer job while still holding clean laundry. A washer turns a
+   dirtyBag into a cleanBag and has no answer for a cleanBag, so it pushed
+   undefined into the output pile and the next draw threw. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','w3','sC1','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ t.recalc();
+ const hand=t.getStaff()[0];
+ assert(hand,'the plaza has hired hands');
+ hand.stack=['cleanBag'];
+ const onCounter=()=>(t.getPiles().counter||[]).length;
+ const before=onCounter();
+ const snap=t.liveState();
+ t.enterPlaza(0);t.restoreLive(snap);
+ assert(!t.getStaff()[0].stack.includes('cleanBag'),'clean laundry is not handed back to a runner');
+ assert(onCounter()>before,'it is put out for collection instead');
+ /* and nothing undefined can reach a washer or a pile */
+ for(let i=0;i<60*20*30;i++){
+   t.update(.05);
+   for(const w of t.getWashers()){
+     assert(!w.q.includes('cleanBag')&&!w.inq.includes('cleanBag'),'no clean laundry goes back in a washer');
+     assert(w.q.every(Boolean)&&w.inq.every(Boolean),'nothing undefined inside a washer');
+   }
+   for(const k in t.getPiles())assert(t.getPiles()[k].every(Boolean),'nothing undefined in pile '+k);
+ }
+ /* a washer still refuses anything it cannot clean, whoever offers it */
+ assert.equal(t.sinkAdd({w:0},'cleanBag'),false,'a washer refuses finished laundry outright');
+ assert.equal(t.sinkAdd({w:0},'dirtyBag'),true,'and still takes dirty laundry');
+ console.log('PASS: finished work is not washed again after a reload');
 }
