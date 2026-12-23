@@ -504,7 +504,15 @@ function restoreLive(L){
     if(typeof L.tank==='number')tank.w=Math.max(0,Math.min(tankCap(),L.tank));
     if(typeof L.dry==='number')tank.dryT=L.dry;
     if(Array.isArray(L.stack))player.stack=L.stack.filter(s=>typeof s==='string').slice(0,carryCap());
-    /* Match saved hands to the ones this plaza has now; a crew that has since
+
+    if(typeof L.px==='number'&&typeof L.py==='number'){player.x=cam.x=L.px;player.y=cam.y=L.py}
+    (L.washers||[]).forEach((w,i)=>{const t=washers[i];if(!t||!w)return;
+      t.q=Array.isArray(w.q)?w.q.slice():[];t.inq=Array.isArray(w.inq)?w.inq.slice():[];
+      t.t=+w.t||0;t.run=!!w.run;t.idle=+w.idle||0});
+    for(const k in(L.piles||{}))if(Array.isArray(piles[k])&&Array.isArray(L.piles[k]))piles[k]=L.piles[k].slice();
+    /* Runs after the piles are back: an item handed to a rack here would be
+       wiped by the pile restore if this came first.
+       Match saved hands to the ones this plaza has now; a crew that has since
        been hired or let go simply has no counterpart and is skipped.
        Only where they stood and what they were holding is restored. Their
        errand is a live object pointing at washers and piles, so putting a
@@ -512,13 +520,23 @@ function restoreLive(L){
        start idle instead and pick the next job up on the following frame. */
     for(const sv of (L.staff||[])){if(!sv)continue;const w=staff.find(x=>x.id===sv.id);if(!w)continue;
       if(typeof sv.x==='number'&&typeof sv.y==='number'){w.x=sv.x;w.y=sv.y}
-      if(Array.isArray(sv.stack))w.stack=sv.stack.filter(s=>typeof s==='string');
+      /* Only what a washer can actually take comes back into their arms.
+         Handing a runner its clean laundry back and then starting it idle let
+         it pick up a load-the-washer job and put the clean bag straight in; a
+         washer turns dirtyBag into cleanBag and has no answer for a cleanBag,
+         so it pushed undefined into the output pile and the next draw threw.
+         Anything already finished goes where finished work goes instead. */
+      if(Array.isArray(sv.stack))for(const it of sv.stack){
+        if(typeof it!=='string')continue;
+        if(CLEANED[it]){w.stack.push(it);continue}          /* still needs washing */
+        const r=rackNeed(it);                                /* a shop waiting for it */
+        if(r&&piles[r.p]){piles[r.p].push(it);continue}
+        if(it==='cleanBag'&&piles.counter){piles.counter.push(it);continue}
+        const d=PD['dep'+it];if(d&&piles['dep'+it]){piles['dep'+it].push(it);continue}
+        /* Everywhere is full, so they keep hold of it and deliver it later.
+           Safe now that a washer refuses anything it cannot clean. */
+        w.stack.push(it)}
       w.st='idle';w.job=null;w.wt=0;w.dropT=0}
-    if(typeof L.px==='number'&&typeof L.py==='number'){player.x=cam.x=L.px;player.y=cam.y=L.py}
-    (L.washers||[]).forEach((w,i)=>{const t=washers[i];if(!t||!w)return;
-      t.q=Array.isArray(w.q)?w.q.slice():[];t.inq=Array.isArray(w.inq)?w.inq.slice():[];
-      t.t=+w.t||0;t.run=!!w.run;t.idle=+w.idle||0});
-    for(const k in(L.piles||{}))if(Array.isArray(piles[k])&&Array.isArray(L.piles[k]))piles[k]=L.piles[k].slice();
     (L.shops||[]).forEach(s=>{const sp=shops.find(x=>x.t===s.t&&x.o===s.o);if(!sp)return;
       sp.q=(s.q||[]).map(c=>Object.assign(mkCust(sp),c,{sp,path:null}));
       (s.st||[]).forEach((st,k)=>{const d=sp.st[k];if(!d||!st)return;
@@ -755,7 +773,11 @@ function bestWasher(nx){let b=null,br=0,bd=1e9;for(let i=0;i<(lau?lau.n:0);i++){
   if(r>br||(r===br&&r>0&&d<bd)){br=r;bd=d;b={w:i}}}return b}
 const sinkPos=r=>r.w!==undefined?[LWX(r.w)-.8,8.0]:[PD[r.p].x,PD[r.p].y];
 const sinkRoom=r=>r.w!==undefined?wRoom(r.w):(PD[r.p]?PD[r.p].cap-piles[r.p].length:0);
-function sinkAdd(r,kind){if(r.w!==undefined){washers[r.w].inq.push(kind);washers[r.w].idle=0}else piles[r.p].push(kind)}
+/* A washer only knows how to clean what CLEANED lists. Letting anything else
+   in meant pushing undefined into its output pile when the cycle finished,
+   which is a crash the moment that pile is drawn or picked up. */
+function sinkAdd(r,kind){if(r.w!==undefined){if(!CLEANED[kind])return false;washers[r.w].inq.push(kind);washers[r.w].idle=0}
+  else piles[r.p].push(kind);return true}
 function count(key,kinds){let n=0;const p=piles[key]||[];for(const it of p)if(kinds.indexOf(it)>=0)n++;return n}
 const needL=()=>1+((Math.random()*Math.min(2+(lau?lau.n:1)/2,5))|0);
 function mkCust(sp){
@@ -835,7 +857,7 @@ function update(dt){
       waterTurn=(waterTurn+1)%u.length;waterHold=0}}
   /* washers */
   if(lau)for(let i=0;i<lau.n;i++){const w=washers[i],out='wout'+i;
-    if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
+    if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)if(CLEANED[it])piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
     else{while(w.q.length<loadCap()&&w.inq.length){w.q.push(w.inq.shift());fly(w.q[w.q.length-1],LWX(i)-.8,8.0,.5,LWX(i),8.0,.6)}
       if(w.q.length){w.idle+=dt;if((w.q.length>=loadCap()||w.idle>.6)&&piles[out].length<24){
         if(mayDraw('L',w.q.length)){tank.w-=w.q.length;tookWater('L');w.run=true;w.t=0}else tank.dryT=1.5}}}}
@@ -1000,7 +1022,11 @@ function updStaff(h,dt){
     const p=sinkPos(j.dst);
     if(D(h.x,h.y,p[0],p[1])<(j.dst.w!==undefined?1.0:1.4)){h.dropT-=dt;
       if(h.dropT<=0){h.dropT=.1;
-        if(sinkRoom(j.dst)>0){const it=h.stack.pop();sinkAdd(j.dst,it);fly(it,h.x,h.y,1,p[0],p[1],.6);h.stuck=0}
+        /* Hand it over first and only let go if it was taken. Popping first
+           and dropping the item when the destination refused it destroyed
+           whatever the hand was holding. */
+        if(sinkRoom(j.dst)>0){const it=h.stack[h.stack.length-1];
+          if(sinkAdd(j.dst,it)){h.stack.pop();fly(it,h.x,h.y,1,p[0],p[1],.6);h.stuck=0}}
         else{h.stuck+=.1;if(h.stuck>2){h.stuck=0;const alt=j.wash?bestWasher():rackNeed(j.kinds[0]);if(alt)j.dst=alt}}}
       if(!h.stack.length){h.st='idle';h.wait=.15}}
     else walk(h,p[0],p[1],sp,dt)}}
