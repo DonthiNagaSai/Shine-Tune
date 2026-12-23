@@ -177,11 +177,25 @@ t.enterPlaza(0);
    if(a.k==='h_water')sawWater=true}
  assert(sawWater,'a dry tank is explained rather than left a mystery; saw '+JSON.stringify(seen));
  console.log('PASS: an idle shop says it is waiting for water');}
-/* replaying the walkthrough */
+/* replaying the walkthrough.
+   This used to read whatever the water test happened to leave behind, so
+   whether any step of the cascade matched came down to how many ticks that
+   loop had run. Give it a state of its own: a full hamper and nothing louder
+   competing, which answers h_hamper either way - plain without the replay on,
+   numbered with it. */
 t.S.tut=false;t.getPS().coins=5000;t.getPS().b.cash=1;t.recalc();
+t.player.stack.length=0;
+for(const sp of t.getShops())sp.cash=0;
+for(const k in t.getPiles())if(k.indexOf('rack')===0)
+  while(t.getPiles()[k].length<4)t.getPiles()[k].push('cleanTowel');
+t.tank.w=t.tankCap();
+for(const w of t.getWashers()){w.q.length=0;w.inq.length=0;w.run=false;w.t=0}
+for(const k in t.getPiles())if(k.indexOf('wout')===0)t.getPiles()[k].length=0;
+t.getPiles().counter.length=0;
+if(!t.getPiles().hamper.length)t.getPiles().hamper.push('dirtyBag');
 const noTut=t.advice().step;
 t.S.tut=true;const withTut=t.advice().step;
-assert(withTut!==undefined,'replay brings the numbered steps back');
+assert(withTut!==undefined,'replay brings the numbered steps back, got '+JSON.stringify(t.advice()));
 t.openSheet('menu');t.renderMenu();
 assert.equal($('replayBtn').textContent,t.T.en.on,'the menu shows it is on');
 t.S.lang='te';t.applyLang();
