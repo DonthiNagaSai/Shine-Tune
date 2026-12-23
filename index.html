@@ -401,6 +401,9 @@ const tankCap=()=>20+15*lvl('tank'),pumpRate=()=>.8+.7*lvl('pump');
    almost always, its queue filled to the cap, and no new cars arrived at all.
    Holding back exactly what the turn-holder needs keeps every user moving
    whatever the tank's size. */
+/* A customer that has not reached its spot after this long is recovered rather
+   than left holding the place. Normal arrivals take under six seconds. */
+const STUCK_IN=15;
 let waterTurn=0,waterT=0,waterHold=0;
 /* A turn lasts WATER_TURN_S, but it is not given up until its holder could
    actually draw — capped at WATER_HOLD_MAX so a shop with a big draw cannot sit
@@ -488,6 +491,9 @@ function serCust(c){const o={};
 function liveState(){
   if(SIM||!shops.length)return null;
   return{v:LIVE_V,tank:tank.w,dry:tank.dryT,px:player.x,py:player.y,stack:player.stack.slice(),
+    /* Hired hands were dropping whatever they carried whenever the game was
+       reopened: the items simply vanished from the plaza's economy. */
+    staff:staff.map(s=>({id:s.id,x:s.x,y:s.y,stack:(s.stack||[]).slice()})),
     washers:washers.map(w=>({q:w.q.slice(),inq:w.inq.slice(),t:w.t,run:w.run,idle:w.idle})),
     piles:Object.fromEntries(Object.keys(piles).map(k=>[k,piles[k].slice()])),
     shops:shops.map(sp=>({t:sp.t,o:sp.o,q:sp.q.map(serCust),
@@ -498,6 +504,16 @@ function restoreLive(L){
     if(typeof L.tank==='number')tank.w=Math.max(0,Math.min(tankCap(),L.tank));
     if(typeof L.dry==='number')tank.dryT=L.dry;
     if(Array.isArray(L.stack))player.stack=L.stack.filter(s=>typeof s==='string').slice(0,carryCap());
+    /* Match saved hands to the ones this plaza has now; a crew that has since
+       been hired or let go simply has no counterpart and is skipped.
+       Only where they stood and what they were holding is restored. Their
+       errand is a live object pointing at washers and piles, so putting a
+       saved one back leaves a hand mid-task with nothing to do it on; they
+       start idle instead and pick the next job up on the following frame. */
+    for(const sv of (L.staff||[])){if(!sv)continue;const w=staff.find(x=>x.id===sv.id);if(!w)continue;
+      if(typeof sv.x==='number'&&typeof sv.y==='number'){w.x=sv.x;w.y=sv.y}
+      if(Array.isArray(sv.stack))w.stack=sv.stack.filter(s=>typeof s==='string');
+      w.st='idle';w.job=null;w.wt=0;w.dropT=0}
     if(typeof L.px==='number'&&typeof L.py==='number'){player.x=cam.x=L.px;player.y=cam.y=L.py}
     (L.washers||[]).forEach((w,i)=>{const t=washers[i];if(!t||!w)return;
       t.q=Array.isArray(w.q)?w.q.slice():[];t.inq=Array.isArray(w.inq)?w.inq.slice():[];
@@ -507,6 +523,11 @@ function restoreLive(L){
       sp.q=(s.q||[]).map(c=>Object.assign(mkCust(sp),c,{sp,path:null}));
       (s.st||[]).forEach((st,k)=>{const d=sp.st[k];if(!d||!st)return;
         if(st.c){const c=Object.assign(mkCust(sp),st.c,{sp,path:null});
+          /* A saved customer keeps its own x and y, so the flag and the spot
+             agree already; this only catches a save that somehow disagrees
+             with itself, by trusting the position and re-walking if needed. */
+          {const p=c.car?[stX(sp,k),stY(sp)]:custAt(sp,k);
+            if(c.arr&&D(c.x,c.y,p[0],p[1])>1.2)c.arr=false;c.inT=0}
           /* A car at a bay drives in along a route built when it was waved in.
              Dropping that route and leaving the car part-way through its drive
              crashed the next frame, and a crash inside the loop stops the game
@@ -863,6 +884,14 @@ function updShop(sp,dt){
     else{const p=gqSlot(sp,i);c.arr=stepTo(c,p[0],p[1],2.6,dt)}if(!c.arr)c.wt+=dt});
   for(let k=0;k<n;k++){const st=sp.st[k],c=st.c;if(!c)continue;c.waited=(c.waited||0)+dt;
     if(!c.arr){c.arr=c.car?drive(c,c.path,c.seg===1&&sp.t==='C'?2.6:6,dt):stepTo(c,custAt(sp,k)[0],custAt(sp,k)[1],2.6,dt);
+      /* Safety net, not normal play. Measured over twenty minutes the slowest
+         car took 5.45s to reach its bay, so anything past STUCK_IN seconds is
+         a customer that will never get there on its own, whatever the cause.
+         Put it where it was going rather than let it hold the bay for ever. */
+      if(!c.arr){c.inT=(c.inT||0)+dt;
+        if(c.inT>STUCK_IN){const p=c.car?[stX(sp,k),stY(sp)]:custAt(sp,k);
+          c.x=p[0];c.y=p[1];c.seg=c.path?c.path.length:0;c.arr=true;c.inT=0}}
+      else c.inT=0;
       if(!c.arr){c.wt+=dt;continue}}
     const hired=has('h'+sp.t+k),pd=padAt(sp,k),f=sf(hired,pd[0],pd[1],'h'+sp.t+k);
     if(!st.busy){

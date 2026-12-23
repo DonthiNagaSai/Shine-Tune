@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -350,4 +350,58 @@ t.enterPlaza(0);
  for(let i=0;i<40;i++)t.update(.05);
  assert.notEqual(t.advice().k,'h_stock','and it stops once the racks are refilled');
  console.log('PASS: a blocked shop outranks collecting coins in the hints');
+}
+
+/* ---- hired hands keep what they are carrying across a reload ----
+   liveState saved the washers, the piles and the shops but not the crew, so
+   every reopen quietly destroyed whatever they had in their arms. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1','tr1','tr2'])ps.b[k]=1;
+ t.recalc();
+ const car=t.getShops().find(s=>s.t==='C'),piles=t.getPiles(),rack='rack'+car.o;
+ const held=()=>t.getStaff().reduce((n,s)=>n+(s.stack||[]).length,0);
+ for(let i=0;i<60*20;i++){while(piles[rack].length<6)piles[rack].push('cleanTowel');t.tank.w=t.tankCap();t.update(.05)}
+ assert(t.getStaff().length>0,'the plaza has hired hands');
+ const before=held(),snap=t.liveState();
+ assert(before>0,'and at least one of them is carrying something, got '+before);
+ t.enterPlaza(0);t.restoreLive(snap);
+ assert.equal(held(),before,'what they carried survives the reload');
+ /* their errand is deliberately not restored, so they must pick a new one up */
+ for(let i=0;i<60;i++)t.update(.05);
+ console.log('PASS: hired hands keep what they carry across a reload -',before,'items');
+}
+
+/* ---- a customer that cannot reach its spot is recovered ----
+   Nothing observed in twenty minutes of play gets stuck, so this is a net
+   rather than a fix: force the condition and check the bay frees itself. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','sC1','hC0','hC1'])ps.b[k]=1;
+ t.recalc();
+ const car=t.getShops().find(s=>s.t==='C'),piles=t.getPiles(),rack='rack'+car.o;
+ let st=null;
+ for(let i=0;i<60*20*2&&!st;i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.tank.w=t.tankCap();t.update(.05);
+   st=car.st.slice(0,car.n).find(s=>s.c&&s.c.car&&!s.c.arr)||null;
+ }
+ assert(st,'caught a car on its way into a bay');
+ /* Strand it: a route it can never finish, parked far from the plaza. An
+    empty route would not do, since drive() reads that as already arrived. */
+ const stranded=st.c,k=car.st.indexOf(st);
+ stranded.path=[[9e4,9e4]];stranded.seg=0;
+ stranded.x=-40;stranded.y=-40;stranded.arr=false;stranded.inT=0;
+ let recoveredAfter=null;
+ for(let i=0;i<Math.ceil((t.STUCK_IN+3)*20);i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.tank.w=t.tankCap();t.update(.05);
+   if(recoveredAfter===null&&stranded.arr)recoveredAfter=i*.05;
+ }
+ assert(stranded.arr,'the stranded car is recovered rather than holding the bay for ever');
+ assert(recoveredAfter>=t.STUCK_IN-.1,'and not before the net is due, at '+recoveredAfter+'s');
+ assert(Math.abs(stranded.x-t.stX(car,k))<1.2,'and it is put where it was going');
+ console.log('PASS: a customer that cannot reach its spot is recovered');
 }
