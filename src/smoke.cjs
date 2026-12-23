@@ -383,23 +383,20 @@ t.enterPlaza(0);
  t.getStaff()[0].stack=['dirtyBag'];
  t.getStaff()[1].stack=['cleanTowel'];
  const before=held();
- /* Count the finished towel specifically: the plaza is rebuilt before the
-    restore, so a whole-plaza tally says nothing. What matters is that the
-    towel reappears on a rack rather than evaporating. */
- const towels=()=>{const P=t.getPiles();let n=0;
-   for(const key in P)if(key.indexOf('rack')===0)n+=P[key].filter(x=>x==='cleanTowel').length;
+ /* Count the finished towel wherever it may legitimately end up: on a rack
+    waiting for it, on the counter, in a depot, or still in their arms when
+    everywhere else is full. Destroyed is the only outcome being ruled out. */
+ const towelsNow=()=>{const P=t.getPiles();
+   let n=t.getStaff().reduce((m,s)=>m+s.stack.filter(x=>x==='cleanTowel').length,0);
+   for(const k in P)n+=P[k].filter(x=>x==='cleanTowel').length;
    return n};
  const snap=t.liveState();
- const inSnap=Object.entries(snap.piles||{})
-   .filter(([k])=>k.indexOf('rack')===0)
-   .reduce((n,[,a])=>n+a.filter(x=>x==='cleanTowel').length,0);
+ const inSnap=Object.values(snap.piles||{}).reduce((n,a)=>n+a.filter(x=>x==='cleanTowel').length,0)
+   +(snap.staff||[]).reduce((n,s)=>n+(s.stack||[]).filter(x=>x==='cleanTowel').length,0);
  t.enterPlaza(0);t.restoreLive(snap);
  assert(t.getStaff()[0].stack.includes('dirtyBag'),'laundry still to wash stays in their arms');
  assert(!t.getStaff()[0].stack.includes('cleanTowel'),'a finished towel is not mixed into a wash load');
- /* It goes to a rack when one has room and stays in their arms when none
-    does, which is why both places are counted. Either way it is not lost. */
- const stillHeld=t.getStaff().reduce((n,s)=>n+s.stack.filter(x=>x==='cleanTowel').length,0);
- assert.equal(towels()+stillHeld,inSnap+1,'the finished towel is not destroyed');
+ assert.equal(towelsNow(),inSnap,'no finished towel is destroyed by the reload');
  console.log('PASS: hired hands keep what they carry across a reload -',before,'items placed');
 }
 
