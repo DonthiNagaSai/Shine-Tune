@@ -826,6 +826,7 @@ function topUpClosed(){
     for(const k in piles)for(const it of piles[k])if(isIt(it))have++;
     for(const w of washers){for(const it of w.q)if(isIt(it))have++;for(const it of w.inq)if(isIt(it))have++}
     for(const h of staff)for(const it of(h.stack||[]))if(isIt(it))have++;
+    for(const it of(player.stack||[]))if(isIt(it))have++;   /* and the player's own hands */
     /* A station already serving has taken its towel off the rack and has not
        yet dropped the dirty one in the bin, so that towel is in no pile at all.
        Count it, or every reload mid-service would hand out a replacement. */

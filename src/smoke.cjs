@@ -581,3 +581,41 @@ t.enterPlaza(0);
  assert(world()<=after,'reopening again never piles them up ('+after+' -> '+world()+')');
  console.log('PASS: an older save is topped up once -',before,'->',after,'towels, steady after six reloads');
 }
+
+/* ---- what the player is carrying counts as part of the stock ----
+   The top-up counts every towel in the world before making a shortfall up.
+   It missed the ones in the player's own hands, so someone who closed the
+   game holding two towels was handed two more on the way back in. */
+{
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ t.enterPlaza(0);t.recalc();
+ const isIt=x=>x==='cleanTowel'||x==='dirtyTowel';
+ const world=()=>{let n=0;const P=t.getPiles();
+   for(const k in P)n+=P[k].filter(isIt).length;
+   for(const w of t.getWashers())n+=w.q.filter(isIt).length+w.inq.filter(isIt).length;
+   for(const h of t.getStaff())n+=(h.stack||[]).filter(isIt).length;
+   for(const sp of t.getShops())if(sp.n&&t.SHOPS[sp.t].in==='cleanTowel')
+     for(let k=0;k<sp.n;k++)if(sp.st[k]&&sp.st[k].busy)n++;
+   n+=(t.player.stack||[]).filter(isIt).length;
+   return n};
+ const C=t.getShops().find(s=>s.t==='C'),P2=t.getShops().find(s=>s.t==='P');
+ {const P=t.getPiles();
+  for(const k in P)P[k]=P[k].filter(x=>!isIt(x));
+  for(const w of t.getWashers()){w.q=w.q.filter(x=>!isIt(x));w.inq=w.inq.filter(x=>!isIt(x))}
+  for(const h of t.getStaff())h.stack=(h.stack||[]).filter(x=>!isIt(x));
+  for(const sp of t.getShops())if(sp.n)for(let k=0;k<sp.n;k++)if(sp.st[k])sp.st[k].busy=false;
+  /* Each rack holds 8 plus 3 for every bay past the first, and that total is
+     what the plaza is stocked to. Put one short of it on each rack and the two
+     missing towels in the player's hands: the plaza is then exactly stocked,
+     so a reload should add nothing at all. */
+  const cap=sp=>8+3*(sp.n-1);
+  P['rack'+C.o]=Array(cap(C)-1).fill('cleanTowel');
+  P['rack'+P2.o]=Array(cap(P2)-1).fill('cleanTowel');}
+ t.player.stack=['cleanTowel','cleanTowel'];
+ const before=world();
+ const snap=t.liveState();
+ t.enterPlaza(0);t.restoreLive(snap);
+ assert.equal(world(),before,'towels in the player\'s hands are not duplicated by a reload');
+ console.log('PASS: what the player carries counts as stock -',before,'towels before and after');
+}
