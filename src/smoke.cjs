@@ -518,3 +518,66 @@ t.enterPlaza(0);
  assert.equal(t.sinkAdd({w:0},'dirtyBag'),true,'and still takes dirty laundry');
  console.log('PASS: finished work is not washed again after a reload');
 }
+
+/* ---- a shop that cannot make its own supply keeps enough of it ----
+   With a laundromat on the plaza there is deliberately no towel store, so the
+   only towels in the world are the ones a shop was handed when it was built.
+   A flat six of those are all in flight at once -- in a bin, in a washer or in
+   someone's arms -- so the rack sat empty about half the time and the shop
+   stopped dead, and buying a second bay doubled the demand without adding a
+   single towel. Reported from a real game: "laundromat is not working". */
+{
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ ps.u.tank=2;ps.u.pump=3;
+ t.enterPlaza(0);t.recalc();
+ const C=t.getShops().find(s=>s.t==='C'),P=t.getShops().find(s=>s.t==='P');
+ assert(C&&P&&C.n>1,'the plaza has a car wash and a pet salon with more than one bay');
+ const piles=()=>t.getPiles();
+ let outC=0,outP=0,n=0;
+ for(let i=0;i<60*60*4;i++){t.update(.05);n++;
+   if(!(piles()['rack'+C.o]||[]).length)outC++;
+   if(!(piles()['rack'+P.o]||[]).length)outP++}
+ const pc=100*outC/n, pp=100*outP/n;
+ assert(pc<20,'the car wash is not left without towels ('+pc.toFixed(0)+'% was '+46+'%)');
+ assert(pp<20,'the pet salon is not left without towels ('+pp.toFixed(0)+'%)');
+ console.log('PASS: a shop the plaza cannot resupply keeps its stock - out of stock',
+   pc.toFixed(0)+'% /',pp.toFixed(0)+'% of the time');
+}
+
+/* ---- an older save is brought up to that stock once, and only once ----
+   A plaza built before this handed out a flat six whatever its size, so those
+   saves come back starved and cannot recover on their own. Reopening must make
+   the shortfall up, and must never be a way to pile towels up. */
+{
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ t.enterPlaza(0);t.recalc();
+ const isIt=x=>x==='cleanTowel'||x==='dirtyTowel';
+ const world=()=>{let n=0;const P=t.getPiles();
+   for(const k in P)n+=P[k].filter(isIt).length;
+   for(const w of t.getWashers())n+=w.q.filter(isIt).length+w.inq.filter(isIt).length;
+   for(const h of t.getStaff())n+=(h.stack||[]).filter(isIt).length;
+   for(const sp of t.getShops())if(sp.n&&t.SHOPS[sp.t].in==='cleanTowel')
+     for(let k=0;k<sp.n;k++)if(sp.st[k]&&sp.st[k].busy)n++;
+   return n};
+ const C=t.getShops().find(s=>s.t==='C'),P2=t.getShops().find(s=>s.t==='P');
+ {const P=t.getPiles();
+  /* clear every towel in the plaza first, then hand out the flat six per shop
+     that a save from before this fix would have had */
+  for(const k in P)P[k]=P[k].filter(x=>!isIt(x));
+  for(const w of t.getWashers()){w.q=w.q.filter(x=>!isIt(x));w.inq=w.inq.filter(x=>!isIt(x))}
+  for(const h of t.getStaff())h.stack=(h.stack||[]).filter(x=>!isIt(x));
+  for(const sp of t.getShops())if(sp.n)for(let k=0;k<sp.n;k++)if(sp.st[k])sp.st[k].busy=false;
+  P['rack'+C.o]=Array(6).fill('cleanTowel');
+  P['rack'+P2.o]=Array(6).fill('cleanTowel');}
+ const before=world();
+ assert.equal(before,12,'the old-style save starts with the flat six per shop');
+ let snap=t.liveState();t.enterPlaza(0);t.restoreLive(snap);
+ const after=world();
+ assert(after>before,'reopening makes the shortfall up ('+before+' -> '+after+')');
+ for(let r=0;r<6;r++){for(let i=0;i<60*20;i++)t.update(.05);
+   snap=t.liveState();t.enterPlaza(0);t.restoreLive(snap)}
+ assert(world()<=after,'reopening again never piles them up ('+after+' -> '+world()+')');
+ console.log('PASS: an older save is topped up once -',before,'->',after,'towels, steady after six reloads');
+}

@@ -240,7 +240,7 @@ function enterPlaza(i){
   SEQ=buildSeq();UPG=buildUpg();recalc();calcBounds();
   PS.seqN=SEQ.length;   /* denominator for the plaza's progress, kept with the save */
   tank.w=tankCap();tank.dryT=0;
-  for(const sp of shops){const s=SHOPS[sp.t].in;if(sp.n&&s)piles['rack'+sp.o]=Array(6).fill(s)}
+  for(const sp of shops)stockUp(sp);
   for(const d of depots)piles['dep'+d.s]=depotLive(d.s)?Array(5).fill(d.s):[];
   const start=lau?[4,12.6]:[shops[0].bx+1,shops[0].by+(shops[0].kind==='car'?3.6:3.2)];
   player.x=cam.x=start[0];player.y=cam.y=start[1];viewSnap=true;sceneDirty=true;player.stack=[];earnAcc=0;earnT=0;
@@ -327,6 +327,7 @@ function restoreLive(L){
           d.c=c}
         else d.c=null;
         d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
+    topUpClosed();   /* last, once every towel in the save is back where it was */
     return true
   }catch(e){return false}}
 function seedScene(){
@@ -573,11 +574,58 @@ function depart(c){
       if(!S.seen.combo&&!SIM){S.seen.combo=1;toast(tr('t_combo'))}return}}
   outs.push(c)}
 function padLabel(p){return p.lab==='stN'?tr(p.arg[0])+' '+p.arg[1]:tr(p.lab,p.arg)}
+/* How much of its supply a shop should be holding.
+   Most supplies have a depot that keeps making more, so a token six is plenty
+   and the runners top it up for ever. A towel is different: with a laundromat
+   on the plaza there is deliberately no towel store, so the only towels that
+   exist are the ones handed out when the shop was built, cleaned and brought
+   back round for ever after. Six of those are all in flight at any moment --
+   in a bin, in a washer, or in someone's arms -- so the rack sits empty about
+   half the time and the shop stops dead, and buying a second bay doubles the
+   demand without adding a single towel. For a supply the plaza cannot make
+   more of, stock the rack to what it can actually hold, which grows with the
+   stations that draw on it. */
+const closedLoop=kind=>!depots.some(d=>d.s===kind);
+function stockTarget(sp){const S0=SHOPS[sp.t];if(!S0.in)return 0;
+  if(!closedLoop(S0.in))return 6;
+  const d=PD['rack'+sp.o];return d?d.cap:8+3*(sp.n-1)}
+/* A plaza built before this handed every shop a flat six towels whatever its
+   size, so a save made then comes back starved and stays that way, because the
+   plaza has no way to make another one. Count every towel in the world, clean
+   or dirty and wherever it is sitting, and make up the shortfall once on load.
+   Never past the target, so reopening the game cannot be used to pile them up. */
+function topUpClosed(){
+  const kinds={};
+  for(const sp of shops){const S0=SHOPS[sp.t];if(!sp.n||!S0.in||!closedLoop(S0.in))continue;
+    (kinds[S0.in]=kinds[S0.in]||[]).push(sp)}
+  for(const kind in kinds){
+    const dirty=Object.keys(CLEANED).filter(k=>CLEANED[k]===kind);
+    const isIt=it=>it===kind||dirty.indexOf(it)>=0;
+    let have=0;
+    for(const k in piles)for(const it of piles[k])if(isIt(it))have++;
+    for(const w of washers){for(const it of w.q)if(isIt(it))have++;for(const it of w.inq)if(isIt(it))have++}
+    for(const h of staff)for(const it of(h.stack||[]))if(isIt(it))have++;
+    /* A station already serving has taken its towel off the rack and has not
+       yet dropped the dirty one in the bin, so that towel is in no pile at all.
+       Count it, or every reload mid-service would hand out a replacement. */
+    for(const sp of shops){if(!sp.n||SHOPS[sp.t].in!==kind)continue;
+      for(let k=0;k<sp.n;k++)if(sp.st[k]&&sp.st[k].busy)have++}
+    let want=0;for(const sp of kinds[kind])want+=stockTarget(sp);
+    let i=0;
+    while(have<want){const sp=kinds[kind][i++%kinds[kind].length],k='rack'+sp.o;
+      if(!piles[k])piles[k]=[];piles[k].push(kind);have++}}
+}
+function stockUp(sp){const S0=SHOPS[sp.t];if(!sp.n||!S0.in)return;
+  const k='rack'+sp.o;if(!piles[k])piles[k]=[];
+  for(let i=piles[k].length;i<stockTarget(sp);i++)piles[k].push(S0.in)}
 function visPads(){const r=[];for(const p of SEQ){if(!has(p.id)){r.push(p);if(r.length>=2)break}}return r}
 function buyPad(p){
   PS.b[p.id]=1;delete PS.pp[p.id];recalc();
-  for(const sp of shops){const S0=SHOPS[sp.t];if(sp.n&&S0.in&&!piles['rack'+sp.o].length&&(p.id==='o'+sp.t||p.id==='s'+sp.t+(sp.n-1)))
-    piles['rack'+sp.o]=Array(6).fill(S0.in)}
+  /* A new bay comes with the towels to keep it busy; a supply that has a depot
+     behind it is only topped up when the shop has run dry, as before. */
+  for(const sp of shops){const S0=SHOPS[sp.t];if(!sp.n||!S0.in)continue;
+    if(p.id!=='o'+sp.t&&p.id!=='s'+sp.t+(sp.n-1))continue;
+    if(closedLoop(S0.in)||!piles['rack'+sp.o].length)stockUp(sp)}
   if(p.id==='next'){PS.done=true;if(S.cur<PLAZAS.length-1)S.maxP=Math.max(S.maxP,S.cur+1)}
   if(SIM)return;
   burst(p.x,p.y,34,['#ffc93c','#4fd39a','#ff6f59','#ffffff','#5b8def']);sfx('buy');vib(30);shockAt(p.x,p.y);
