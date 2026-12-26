@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older, which use fullBackupContent instead of the rules
-     above. Same single folder: the WebView storage holding the save. -->
-<full-backup-content>
-    <include domain="root" path="app_webview" />
-</full-backup-content>
