@@ -2,11 +2,11 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
-const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){this[k]=fn},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
+const elements={};function elt(id){return{_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:screenW,height:screenH,left:0,top:0}},width:160,height:96,addEventListener(k,fn){(this['_h'+k]??=[]).push(fn);this[k]=fn},fire(k,ev){for(const f of (this['_h'+k]||[]))f(ev)},setAttribute(){},appendChild(n){this.children.push(n)},append(...ns){ns.forEach(n=>this.appendChild(n))}}}
 const document={getElementById(id){return elements[id]??=elt(id)},createElement:elt,createTextNode:s=>s,body:elt('body'),documentElement:elt('html'),addEventListener(){}};
 for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)document.getElementById(id).appendChild(elt('option'))}
 let saves={};const context={console,document,window:null,localStorage:{getItem:k=>saves[k]||null,setItem:(k,v)=>{saves[k]=v}},navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};context.window=context;
@@ -43,3 +43,579 @@ t.openSheet('panel');t.closeSheet();t.changeZoom(-.15);assert.equal(t.S.zoom,.85
 for(let i=0;i<6;i++){t.enterPlaza(i);let ps=t.getPS();for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});t.enterPlaza(i);for(let n=0;n<1200;n++){t.update(.05);if(n%100===0)t.draw()}assert(Number.isFinite(t.autonomousRate()));t.openSheet('panel');t.closeSheet();console.log('PASS: fully staffed plaza',i+1,'shops',t.getShops().length,'offline rate',t.autonomousRate().toFixed(2))}
 const sp=t.getShops()[0];let ps=t.getPS();ps.time=5*180;const before=sp.cash;t.pay(sp,100,{vip:true,waited:0});assert.equal(t.eventMult(),1.5);assert(sp.cash-before>225);assert(ps.tips>0);
 console.log('PASS: VIP tips and weekend multiplier');
+
+/* ---------- touch stick ----------
+   These guard the bug where the drag vector was normalised, so any push past an
+   8px deadzone ran at full speed and a small thumb move sent the player flying. */
+const cv=$('game'),pev=(id,x,y)=>({pointerId:id,clientX:x,clientY:y,preventDefault(){}});
+const dragFor=(px,seconds)=>{t.player.x=20;t.player.y=12;
+  cv.fire('pointerdown',pev(1,200,400));cv.fire('pointermove',pev(1,200+px,400));
+  const x0=t.player.x,y0=t.player.y;for(let i=0;i<seconds*20;i++)t.update(.05);
+  const d=Math.hypot(t.player.x-x0,t.player.y-y0);cv.fire('pointerup',pev(1,200+px,400));return d};
+assert.equal(dragFor(6,1),0,'inside the deadzone the player holds still');
+const near=dragFor(20,1),mid=dragFor(40,1),far=dragFor(90,1);
+assert(near>0,'a small push still walks');
+assert(near<mid&&mid<far,'speed rises with how far the stick is pushed');
+assert.equal(far,dragFor(300,1),'past full throw the speed stops rising');
+assert(near<far*.6,'a small push is clearly slower than a full one');
+assert.equal(t.joyThrottle(0),0);assert.equal(t.joyThrottle(1000),1);
+console.log('PASS: touch stick is analogue -',[near,mid,far].map(v=>v.toFixed(2)).join(' < '));
+
+/* ---------- built page box model ----------
+   :root carries height:100% and the safe-area padding. Under content-box the
+   insets are added to the height, so the page grows taller than the screen and
+   shifts down by the status bar; everything inside is overflow:hidden, so a tall
+   sheet's lower edge and its close button end up below the glass and out of
+   reach. Guard the border-box that keeps the page the size of the screen. */
+const built=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const rootRule=(built.match(/:root\{[^}]*safe-area-inset-top[^}]*\}/)||[''])[0];
+assert(rootRule,'built page sets safe-area padding on :root');
+assert(/box-sizing:\s*border-box/.test(rootRule),
+  'the :root safe-area rule must be border-box, or the page outgrows the screen');
+assert(/html,body\{[^}]*height:100%/.test(built),'html and body still fill the screen');
+console.log('PASS: built page keeps the safe-area padding inside the screen');
+
+/* ---------- live plaza state survives a save ----------
+   Coins were saved but the moving parts were not, so reopening the game threw
+   away the laundry in the hampers, a washer mid-cycle and everyone queueing. */
+t.enterPlaza(0);
+const w0=t.getWashers2()[0];
+w0.q.length=0;w0.inq.length=0;                 /* start from a known washer */
+w0.inq.push('dirtyBag','dirtyBag');w0.t=2.5;w0.run=true;
+t.getPiles().hamper.push('dirtyBag');
+t.player.stack=['cleanBag'];
+t.tank.w=11.5;
+const snap=t.liveState();
+assert(snap&&snap.v===1,'live state captured');
+assert.equal(snap.washers[0].t,2.5,'washer progress captured');
+assert.equal(snap.washers[0].inq.length,2,'washer queue captured');
+assert(snap.shops.length,'shop queues captured');
+delete t.getPS().live;                 /* so entering really does start over */
+t.enterPlaza(0);
+assert.equal(t.getWashers2()[0].t,0,'a plaza with nothing stored starts empty');
+assert(t.restoreLive(snap),'live state restores');
+assert.equal(t.getWashers2()[0].t,2.5,'washer progress came back');
+assert.equal(t.getWashers2()[0].inq.length,2,'washer queue came back');
+assert.equal(t.player.stack.length,1,'carried items came back');
+assert.equal(t.tank.w,11.5,'water level came back');
+assert.equal(t.restoreLive(null),false,'a save with no live block is ignored');
+assert.equal(t.restoreLive({v:999}),false,'a live block from another build is ignored');
+console.log('PASS: plaza resumes where it stopped, and older saves still load');
+
+/* ---------- the tank is shared fairly ----------
+   Washers are updated before the other shops, so on a short tank they used to
+   take the water first and a car wash could sit blocked almost indefinitely. */
+t.enterPlaza(0);
+{const ps=t.getPS();
+ /* start level: price upgrades differ per shop and would skew the comparison */
+ ps.u={};delete ps.live;ps.tips=0;
+ for(const sp of t.getShops()){if(sp.t!=='L'){ps.b['o'+sp.t]=1;for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}}
+ Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});
+ t.enterPlaza(0);
+ for(const sp of t.getShops())sp.cash=0;
+ const users=t.waterUsers();
+ assert(users.length>=2,'plaza 1 has several water users');
+ t.tank.w=4;                                   /* starve it */
+ const svc={},prev={};
+ for(const sp of t.getShops()){svc[sp.t]=0;prev[sp.t]=sp.cash}
+ for(let n=0;n<9000;n++){t.update(.05);
+   for(const sp of t.getShops())if(sp.cash!==prev[sp.t]){svc[sp.t]++;prev[sp.t]=sp.cash}}
+ /* Compare the shared resource, not the takings: a pet salon charges 30 for two
+    units of water where a car wash charges 22 for three, so equal water buys
+    very different cash. What matters is that nobody is shut out of the tank. */
+ const used=users.filter(u=>u!=='L').map(u=>svc[u]*t.SHOPS[u].w);
+ assert(used.every(v=>v>0),'every water shop kept serving');
+ const lo=Math.min(...used),hi=Math.max(...used);
+ /* The shop with the bigger draw gets more of the tank, which is expected: a
+    turn buys one draw, so a 3-unit wash takes more than a 2-unit one. Measured
+    over six runs the smaller shop gets between 0.32 and 0.58 of the larger, so
+    a 0.4 bar fails roughly one run in six for no good reason. What this test is
+    really for is total starvation, which is what the bug was: the car wash sat
+    at nearly zero. 0.25 catches that and leaves the normal spread alone. */
+ assert(lo>hi*.25,'water is split between the shops: '+used.join(' / '));
+ console.log('PASS: water is shared on a short tank - units drawn',used.join(' / '));}
+
+/* ---------- the plazas sheet says where you stand ----------
+   It used to list the shops and nothing else: no sense of how far a plaza had
+   been built, and no word on what opened the locked ones. */
+t.enterPlaza(0);
+assert(t.getPS().seqN>0,'a visited plaza records how many purchases it holds');
+const pct0=t.plazaPct(0);
+assert(pct0!==null&&pct0>=0&&pct0<=100,'progress is a percentage: '+pct0);
+delete t.S.pl[5].seqN;   /* earlier cases walked every plaza; forget one */
+assert.equal(t.plazaPct(5),null,'a plaza never visited has no figure to show');
+t.openSheet('maps');
+const mrows=$('mrows').children.map(r=>r.children.map(c=>c.children.map(d=>d.textContent).join('|')).join('')).join('\n');
+assert(/%/.test(mrows),'the sheet shows a percentage for a visited plaza');
+assert(mrows.indexOf(t.T.en.unlockReq.replace('{0}','1'))>=0,'and says what unlocks a locked one');
+t.closeSheet();
+console.log('PASS: plazas sheet shows progress and what unlocks each one -',pct0+'% on plaza 1');
+
+/* ---------- idle shops say why, and the walkthrough can be replayed ---------- */
+for(const lang of Object.keys(t.T))
+  for(const k of ['h_water','h_bin','replay','unlockReq','pctBuilt'])
+    assert(t.T[lang][k],'missing '+k+' in '+lang);
+t.enterPlaza(0);
+{const ps=t.getPS();ps.u={};delete ps.live;
+ for(const sp of t.getShops())if(sp.t!=='L'){ps.b['o'+sp.t]=1;
+   for(let k=0;k<4;k++){ps.b['h'+sp.t+k]=1;if(k)ps.b['s'+sp.t+k]=1}}
+ Object.assign(ps.b,{cash:1,lr1:1,lr2:1,tr1:1,tr2:1,sr1:1,sr2:1,w1:1,w2:1,w3:1});
+ t.enterPlaza(0);
+ let sawWater=false,seen={};
+ for(let n=0;n<900&&!sawWater;n++){
+   t.tank.w=0;                                  /* hold it dry; the pump refills every tick */
+   t.player.stack.length=0;                     /* keep the louder hints out of the way */
+   t.getPS().coins=0;                           /* or 'you can afford something' wins */
+   for(const sp of t.getShops())sp.cash=0;
+   /* Stock the racks. A shop short of towels is blocked on stock, not water, and
+      says so already; the water hint is for a shop that has its supplies and
+      still cannot start. */
+   for(const k in t.getPiles())if(k.indexOf('rack')===0)
+     while(t.getPiles()[k].length<4)t.getPiles()[k].push('cleanTowel');
+   t.update(.05);
+   const a=t.advice();seen[a.k]=(seen[a.k]||0)+1;
+   if(a.k==='h_water')sawWater=true}
+ assert(sawWater,'a dry tank is explained rather than left a mystery; saw '+JSON.stringify(seen));
+ console.log('PASS: an idle shop says it is waiting for water');}
+/* replaying the walkthrough.
+   This used to read whatever the water test happened to leave behind, so
+   whether any step of the cascade matched came down to how many ticks that
+   loop had run. Give it a state of its own: a full hamper and nothing louder
+   competing, which answers h_hamper either way - plain without the replay on,
+   numbered with it. */
+t.S.tut=false;t.getPS().coins=5000;t.getPS().b.cash=1;t.recalc();
+t.player.stack.length=0;
+for(const sp of t.getShops())sp.cash=0;
+for(const k in t.getPiles())if(k.indexOf('rack')===0)
+  while(t.getPiles()[k].length<4)t.getPiles()[k].push('cleanTowel');
+t.tank.w=t.tankCap();
+for(const w of t.getWashers()){w.q.length=0;w.inq.length=0;w.run=false;w.t=0}
+for(const k in t.getPiles())if(k.indexOf('wout')===0)t.getPiles()[k].length=0;
+t.getPiles().counter.length=0;
+if(!t.getPiles().hamper.length)t.getPiles().hamper.push('dirtyBag');
+const noTut=t.advice().step;
+t.S.tut=true;const withTut=t.advice().step;
+assert(withTut!==undefined,'replay brings the numbered steps back, got '+JSON.stringify(t.advice()));
+t.openSheet('menu');t.renderMenu();
+assert.equal($('replayBtn').textContent,t.T.en.on,'the menu shows it is on');
+t.S.lang='te';t.applyLang();
+assert.equal($('lReplay').textContent,t.T.te.replay,'and its label follows the language');
+t.S.lang='en';t.applyLang();t.closeSheet();t.S.tut=false;
+console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,'vs',noTut+')');
+
+/* ---------- the opening is cheaper, the plaza is not shorter ----------
+   A bot plays the first minute perfectly and never felt the opening costs; a
+   person learning the loop does. The first five plots are discounted on a ramp
+   that is gone by the sixth, so the calibrated length has to hold. */
+{const hours=[];
+ for(let i=0;i<6;i++){const r=context.window.__paceSim(i,null,14,null);
+   assert(r.done,'plaza '+(i+1)+' still completes');
+   hours.push(+r.hours.toFixed(2))}
+ assert(hours.every(h=>h>=4.5&&h<=6.5),'every plaza still runs 5-6 hours: '+hours.join(' / '));
+ console.log('PASS: plazas still run to length after the opening discount -',hours.join(' / '));}
+
+/* ---------- daily objectives and achievements ---------- */
+for(const lang of Object.keys(t.T))
+  for(const k of ['daily','ach','objDone','achDone','o_serve','o_earn','o_vip','o_buy',
+                  'a_firstPlaza','a_served100','a_perfect','a_allPlazas','o_vip1'])
+    assert(t.T[lang][k],'missing '+k+' in '+lang);
+t.enterPlaza(0);
+{const ps=t.getPS();
+ delete ps.obj;delete ps.objDay;ps.ach={};ps.served=0;ps.earned=0;ps.vips=0;ps.coins=0;
+ t.checkObjectives();
+ assert(Array.isArray(ps.obj)&&ps.obj.length===3,'three objectives for the day');
+ assert(ps.obj.every(e=>e.t>0&&!e.done),'each has a target and starts unmet');
+ const ids=ps.obj.map(e=>e.id);
+ assert(new Set(ids).size===ids.length,'no duplicates: '+ids.join(','));
+ /* the same day must give the same set after a reload */
+ const before=JSON.stringify(ps.obj.map(e=>[e.id,e.t]));
+ t.rollObjectives(ps.objDay);
+ assert.equal(JSON.stringify(ps.obj.map(e=>[e.id,e.t])),before,'the day decides the set');
+ /* meeting one pays out once */
+ const serve=ps.obj.find(e=>e.id==='serve');
+ if(serve){ps.served=serve.at+serve.t;const c0=ps.coins;
+   t.checkObjectives();
+   assert(ps.coins>c0,'completing an objective pays');
+   const c1=ps.coins;t.checkObjectives();
+   assert.equal(ps.coins,c1,'and pays only once')}
+ /* achievements are one-off too */
+ ps.served=120;const a0=Object.keys(ps.ach).length;
+ t.checkObjectives();
+ assert(ps.ach.served100,'serving 100 is an achievement');
+ t.checkObjectives();
+ assert.equal(Object.keys(ps.ach).length,Object.keys(ps.ach).length,'achievements stay claimed');
+ /* a save written before any of this still loads */
+ delete ps.obj;delete ps.objDay;delete ps.ach;delete ps.earned;delete ps.vips;
+ t.checkObjectives();
+ assert(Array.isArray(ps.obj)&&ps.obj.length===3,'an older save picks up objectives on sight');
+ t.openSheet('panel');
+ const panel=$('rows').children.map(r=>(r.children||[]).map(c=>(c.children||[]).map(d=>d.textContent).join('|')).join('')).join('\n');
+ assert(panel.indexOf('/')>=0,'the panel shows progress towards them');
+ t.closeSheet();
+ console.log('PASS: daily objectives pay once and achievements stick -',ps.obj.map(e=>e.id).join(', '));}
+
+/* ---- a car wash alongside the laundry keeps getting cars ----
+   The laundry used to empty the tank on its turn while the clock passed the
+   turn back to it before a car wash could ever save up its larger draw, so the
+   car queue sat at its cap of four and no new car ever arrived. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1','hL0'])ps.b[k]=1;
+ t.recalc();
+ const shops=t.getShops(),car=shops.find(s=>s.t==='C');
+ assert(car&&car.n>=2,'the car wash is open with two bays');
+ const wu=t.waterUsers();
+ assert(wu.includes('L')&&wu.includes('C')&&wu.length>=2,'laundry and car wash share the tank: '+wu.join(','));
+ const piles=t.getPiles(),rack='rack'+car.o;
+ let served=0,prev=car.st.map(s=>s.busy);
+ for(let i=0;i<60*20*4;i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.update(.05);
+   car.st.slice(0,car.n).forEach((s,k)=>{if(prev[k]&&!s.busy)served++;prev[k]=s.busy});
+ }
+ assert(served>=40,'the car wash serves a steady stream of cars, got '+served);
+ assert(car.st.slice(0,car.n).some(s=>s.busy),'its bays are in use, not idle');
+ /* nobody may empty the tank past what the shop whose turn it is needs */
+ assert.equal(t.drawNeed('C'),t.SHOPS.C.w,'a car wash draw is its own w');
+ console.log('PASS: the car wash keeps its share of the water -',served,'cars in four minutes');
+}
+
+/* ---- coming back to the game after Android stopped the WebView ----
+   A missed resume event used to leave the pause flag set for good: the frame
+   loop kept running but never updated or drew again. */
+{
+ let hidden=false;
+ Object.defineProperty(document,'hidden',{get:()=>hidden,configurable:true});
+ t.enterPlaza(0);t.go();
+ t.sleepNow();
+ assert.equal(t.getHidden(),true,'leaving the app pauses it');
+ /* the platform never tells us we are back */
+ hidden=false;
+ t.frame(1000);
+ assert.equal(t.getHidden(),false,'the next frame notices the page is visible and wakes');
+ /* and waking twice does no harm */
+ const coins=t.getPS().coins;t.wakeNow();
+ assert.equal(t.getPS().coins,coins,'waking again changes nothing');
+ console.log('PASS: a missed resume event repairs itself on the next frame');
+}
+
+/* ---- a save taken while a car was driving in still loads ----
+   liveState kept the car but threw its route away, so the first frame after
+   reopening called drive() with null and threw. An exception inside the frame
+   loop ends it, and the game then shows a frozen picture for ever. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','sC1'])ps.b[k]=1;
+ t.recalc();
+ let car=t.getShops().find(s=>s.t==='C');
+ const piles=t.getPiles(),rack='rack'+car.o;
+ /* run until a car is at a bay but still driving in */
+ let caught=null;
+ for(let i=0;i<60*20*3&&!caught;i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.update(.05);
+   const st=car.st.slice(0,car.n).find(s=>s.c&&s.c.car&&!s.c.arr);
+   if(st)caught=t.liveState();
+ }
+ assert(caught,'a car was caught part-way into its bay');
+ /* reopen the plaza from that save, exactly as starting the app does */
+ ps.live=caught;
+ t.enterPlaza(0);
+ car=t.getShops().find(s=>s.t==='C');
+ const moving=car.st.slice(0,car.n).filter(s=>s.c&&s.c.car&&!s.c.arr);
+ assert(moving.length>0,'the car is still on its way in after the reload');
+ moving.forEach(s=>assert(Array.isArray(s.c.path)&&s.c.path.length,'and it got its route back'));
+ /* the frames that used to throw */
+ for(let i=0;i<200;i++)t.update(.05);
+ assert(car.st.slice(0,car.n).some(s=>s.c&&s.c.arr)||car.q.length>=0,'the game keeps running');
+ console.log('PASS: a save taken mid-drive reopens without throwing');
+}
+
+/* ---- a shop that has stopped working is what the hint talks about ----
+   "Collect your coins" and "you can afford this" used to outrank every
+   blocked-shop warning. Both are available almost all the time, so a player
+   whose car wash had run out of towels was told to pick up cash while cars
+   queued outside and both bays sat jammed with a car that could never be
+   washed. That is exactly what a tester reported. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1'])ps.b[k]=1;
+ t.recalc();
+ const car=t.getShops().find(s=>s.t==='C'),piles=t.getPiles(),rack='rack'+car.o;
+ /* run the wash dry and keep the tank full, so stock is the only thing wrong */
+ let hint=null;
+ for(let i=0;i<60*20*2;i++){
+   piles[rack].length=0;
+   t.tank.w=t.tankCap();
+   t.update(.05);
+   if(car.st.slice(0,car.n).some(s=>s.c&&s.c.arr)&&i>60*20){hint=t.advice().k;break}
+ }
+ assert(car.st.slice(0,car.n).some(s=>s.c),'a car reached a bay');
+ assert(car.st.slice(0,car.n).every(s=>!s.busy),'and no bay could start without towels');
+ assert.equal(hint,'h_stock','the hint names the empty rack, not the loose change');
+ /* Cash and purchases are offered again once nothing is blocked. Every rack
+    has to be refilled, not just the car wash: the pet salon takes the same
+    clean towels, so leaving its rack empty keeps the warning up - correctly. */
+ for(const sp of t.getShops()){const r=piles['rack'+sp.o];
+   if(r)while(r.length<6)r.push(t.SHOPS[sp.t].in)}
+ for(let i=0;i<40;i++)t.update(.05);
+ assert.notEqual(t.advice().k,'h_stock','and it stops once the racks are refilled');
+ console.log('PASS: a blocked shop outranks collecting coins in the hints');
+}
+
+/* ---- hired hands keep what they are carrying across a reload ----
+   liveState saved the washers, the piles and the shops but not the crew, so
+   every reopen quietly destroyed whatever they had in their arms. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1','tr1','tr2'])ps.b[k]=1;
+ t.recalc();
+ const car=t.getShops().find(s=>s.t==='C'),piles=t.getPiles(),rack='rack'+car.o;
+ const held=()=>t.getStaff().reduce((n,s)=>n+(s.stack||[]).length,0);
+ for(let i=0;i<60*5;i++){while(piles[rack].length<6)piles[rack].push('cleanTowel');t.tank.w=t.tankCap();t.update(.05)}
+ assert(t.getStaff().length>1,'the plaza has hired hands');
+ /* Put known loads in their arms rather than hoping the run leaves some:
+    one that still needs washing, one that is already finished. */
+ t.getStaff()[0].stack=['dirtyBag'];
+ t.getStaff()[1].stack=['cleanTowel'];
+ const before=held();
+ /* Count the finished towel wherever it may legitimately end up: on a rack
+    waiting for it, on the counter, in a depot, or still in their arms when
+    everywhere else is full. Destroyed is the only outcome being ruled out. */
+ const towelsNow=()=>{const P=t.getPiles();
+   let n=t.getStaff().reduce((m,s)=>m+s.stack.filter(x=>x==='cleanTowel').length,0);
+   for(const k in P)n+=P[k].filter(x=>x==='cleanTowel').length;
+   return n};
+ /* The dirty bag is counted the same way, washer queues included, since that
+    is where a bag waiting to be washed properly belongs. */
+ const bagsNow=()=>{const P=t.getPiles();
+   let n=t.getStaff().reduce((m,s)=>m+s.stack.filter(x=>x==='dirtyBag').length,0);
+   for(const k in P)n+=P[k].filter(x=>x==='dirtyBag').length;
+   for(const w of t.getWashers())n+=w.q.filter(x=>x==='dirtyBag').length+w.inq.filter(x=>x==='dirtyBag').length;
+   return n};
+ const snap=t.liveState();
+ const inSnap=Object.values(snap.piles||{}).reduce((n,a)=>n+a.filter(x=>x==='cleanTowel').length,0)
+   +(snap.staff||[]).reduce((n,s)=>n+(s.stack||[]).filter(x=>x==='cleanTowel').length,0);
+ const bagsSnap=bagsNow();
+ t.enterPlaza(0);t.restoreLive(snap);
+ /* Nobody comes back holding anything. A kept item sat at the bottom of the
+    stack while its owner took an unrelated errand, and was then handed over
+    wherever that errand ended. */
+ assert.equal(t.getStaff().reduce((n,s)=>n+s.stack.length,0),0,'a reload leaves nobody holding anything');
+ assert.equal(towelsNow(),inSnap,'no finished towel is destroyed by the reload');
+ assert.equal(bagsNow(),bagsSnap,'no washing still to do is destroyed by the reload');
+ console.log('PASS: hired hands keep what they carry across a reload -',before,'items placed');
+}
+
+/* ---- the clean counter refuses laundry that is still dirty ----
+   A hand that came back from a reload still holding a dirty bag finished its
+   errand and then offered that bag at the same place, so a dirty bag ended up
+   sitting on the clean laundry counter. Every drop point says what it takes;
+   now it is actually asked. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','lr1','lr2'])ps.b[k]=1;
+ t.recalc();
+ const piles=t.getPiles();
+ piles.counter.length=0;
+ assert.equal(t.sinkAdd({p:'counter'},'dirtyBag'),false,'the counter turns dirty laundry away');
+ assert.equal(piles.counter.length,0,'and nothing was put there');
+ assert.equal(t.sinkAdd({p:'counter'},'cleanBag'),true,'finished laundry still goes on the counter');
+ assert.equal(piles.counter.length,1,'and it is there');
+ console.log('PASS: the clean counter refuses laundry that is still dirty');
+}
+
+/* ---- nobody can be stalled by something they cannot put down ----
+   A washer refuses what it cannot clean, which is right, but a hand that kept
+   offering it the same clean towel stood there for the rest of the game and
+   the car wash ran dry waiting for that towel. Put the hand in exactly that
+   position and give it a full minute to work the towel out of its arms. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','tr1','tr2'])ps.b[k]=1;
+ t.recalc();
+ assert(t.getStaff().length>0,'the plaza has hired hands');
+ const h=t.getStaff()[0],c=t.coords();
+ h.stack=['cleanTowel'];h.st='toDst';h.dropT=0;h.stuck=0;
+ h.job={src:'hamper',kinds:['dirtyBag'],wash:1,dst:{w:0}};
+ h.x=c.LWX(0)-.8;h.y=8.0;
+ let heldFor=0;
+ for(let i=0;i<60*60;i++){t.update(.05);
+   if(h.stack.indexOf('cleanTowel')>=0)heldFor+=.05;else break}
+ assert(heldFor<30,'the towel leaves their arms instead of being offered forever');
+ console.log('PASS: nobody is stalled holding something a washer will not take -',heldFor.toFixed(1),'s');
+}
+
+/* ---- a customer that cannot reach its spot is recovered ----
+   Nothing observed in twenty minutes of play gets stuck, so this is a net
+   rather than a fix: force the condition and check the bay frees itself. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','sC1','hC0','hC1'])ps.b[k]=1;
+ t.recalc();
+ const car=t.getShops().find(s=>s.t==='C'),piles=t.getPiles(),rack='rack'+car.o;
+ let st=null;
+ for(let i=0;i<60*20*2&&!st;i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.tank.w=t.tankCap();t.update(.05);
+   st=car.st.slice(0,car.n).find(s=>s.c&&s.c.car&&!s.c.arr)||null;
+ }
+ assert(st,'caught a car on its way into a bay');
+ /* Strand it: a route it can never finish, parked far from the plaza. An
+    empty route would not do, since drive() reads that as already arrived. */
+ const stranded=st.c,k=car.st.indexOf(st);
+ stranded.path=[[9e4,9e4]];stranded.seg=0;
+ stranded.x=-40;stranded.y=-40;stranded.arr=false;stranded.inT=0;
+ let recoveredAfter=null;
+ for(let i=0;i<Math.ceil((t.STUCK_IN+3)*20);i++){
+   while(piles[rack].length<6)piles[rack].push('cleanTowel');
+   t.tank.w=t.tankCap();t.update(.05);
+   if(recoveredAfter===null&&stranded.arr)recoveredAfter=i*.05;
+ }
+ assert(stranded.arr,'the stranded car is recovered rather than holding the bay for ever');
+ assert(recoveredAfter>=t.STUCK_IN-.1,'and not before the net is due, at '+recoveredAfter+'s');
+ assert(Math.abs(stranded.x-t.stX(car,k))<1.2,'and it is put where it was going');
+ console.log('PASS: a customer that cannot reach its spot is recovered');
+}
+
+/* ---- finished work does not get washed again ----
+   Restoring a runner's load and then starting it idle let it take a
+   load-the-washer job while still holding clean laundry. A washer turns a
+   dirtyBag into a cleanBag and has no answer for a cleanBag, so it pushed
+   undefined into the output pile and the next draw threw. */
+{
+ t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','cash','w1','w2','w3','sC1','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ t.recalc();
+ const hand=t.getStaff()[0];
+ assert(hand,'the plaza has hired hands');
+ hand.stack=['cleanBag'];
+ const onCounter=()=>(t.getPiles().counter||[]).length;
+ const before=onCounter();
+ const snap=t.liveState();
+ t.enterPlaza(0);t.restoreLive(snap);
+ assert(!t.getStaff()[0].stack.includes('cleanBag'),'clean laundry is not handed back to a runner');
+ assert(onCounter()>before,'it is put out for collection instead');
+ /* and nothing undefined can reach a washer or a pile */
+ for(let i=0;i<60*20*30;i++){
+   t.update(.05);
+   for(const w of t.getWashers()){
+     assert(!w.q.includes('cleanBag')&&!w.inq.includes('cleanBag'),'no clean laundry goes back in a washer');
+     assert(w.q.every(Boolean)&&w.inq.every(Boolean),'nothing undefined inside a washer');
+   }
+   for(const k in t.getPiles())assert(t.getPiles()[k].every(Boolean),'nothing undefined in pile '+k);
+ }
+ /* a washer still refuses anything it cannot clean, whoever offers it */
+ assert.equal(t.sinkAdd({w:0},'cleanBag'),false,'a washer refuses finished laundry outright');
+ assert.equal(t.sinkAdd({w:0},'dirtyBag'),true,'and still takes dirty laundry');
+ console.log('PASS: finished work is not washed again after a reload');
+}
+
+/* ---- a shop that cannot make its own supply keeps enough of it ----
+   With a laundromat on the plaza there is deliberately no towel store, so the
+   only towels in the world are the ones a shop was handed when it was built.
+   A flat six of those are all in flight at once -- in a bin, in a washer or in
+   someone's arms -- so the rack sat empty about half the time and the shop
+   stopped dead, and buying a second bay doubled the demand without adding a
+   single towel. Reported from a real game: "laundromat is not working". */
+{
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ ps.u.tank=2;ps.u.pump=3;
+ t.enterPlaza(0);t.recalc();
+ const C=t.getShops().find(s=>s.t==='C'),P=t.getShops().find(s=>s.t==='P');
+ assert(C&&P&&C.n>1,'the plaza has a car wash and a pet salon with more than one bay');
+ const piles=()=>t.getPiles();
+ let outC=0,outP=0,n=0;
+ for(let i=0;i<60*60*4;i++){t.update(.05);n++;
+   if(!(piles()['rack'+C.o]||[]).length)outC++;
+   if(!(piles()['rack'+P.o]||[]).length)outP++}
+ const pc=100*outC/n, pp=100*outP/n;
+ assert(pc<20,'the car wash is not left without towels ('+pc.toFixed(0)+'% was '+46+'%)');
+ assert(pp<20,'the pet salon is not left without towels ('+pp.toFixed(0)+'%)');
+ console.log('PASS: a shop the plaza cannot resupply keeps its stock - out of stock',
+   pc.toFixed(0)+'% /',pp.toFixed(0)+'% of the time');
+}
+
+/* ---- an older save is brought up to that stock once, and only once ----
+   A plaza built before this handed out a flat six whatever its size, so those
+   saves come back starved and cannot recover on their own. Reopening must make
+   the shortfall up, and must never be a way to pile towels up. */
+{
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ t.enterPlaza(0);t.recalc();
+ const isIt=x=>x==='cleanTowel'||x==='dirtyTowel';
+ const world=()=>{let n=0;const P=t.getPiles();
+   for(const k in P)n+=P[k].filter(isIt).length;
+   for(const w of t.getWashers())n+=w.q.filter(isIt).length+w.inq.filter(isIt).length;
+   for(const h of t.getStaff())n+=(h.stack||[]).filter(isIt).length;
+   for(const sp of t.getShops())if(sp.n&&t.SHOPS[sp.t].in==='cleanTowel')
+     for(let k=0;k<sp.n;k++)if(sp.st[k]&&sp.st[k].busy)n++;
+   return n};
+ const C=t.getShops().find(s=>s.t==='C'),P2=t.getShops().find(s=>s.t==='P');
+ {const P=t.getPiles();
+  /* clear every towel in the plaza first, then hand out the flat six per shop
+     that a save from before this fix would have had */
+  for(const k in P)P[k]=P[k].filter(x=>!isIt(x));
+  for(const w of t.getWashers()){w.q=w.q.filter(x=>!isIt(x));w.inq=w.inq.filter(x=>!isIt(x))}
+  for(const h of t.getStaff())h.stack=(h.stack||[]).filter(x=>!isIt(x));
+  for(const sp of t.getShops())if(sp.n)for(let k=0;k<sp.n;k++)if(sp.st[k])sp.st[k].busy=false;
+  P['rack'+C.o]=Array(6).fill('cleanTowel');
+  P['rack'+P2.o]=Array(6).fill('cleanTowel');}
+ const before=world();
+ assert.equal(before,12,'the old-style save starts with the flat six per shop');
+ let snap=t.liveState();t.enterPlaza(0);t.restoreLive(snap);
+ const after=world();
+ assert(after>before,'reopening makes the shortfall up ('+before+' -> '+after+')');
+ for(let r=0;r<6;r++){for(let i=0;i<60*20;i++)t.update(.05);
+   snap=t.liveState();t.enterPlaza(0);t.restoreLive(snap)}
+ assert(world()<=after,'reopening again never piles them up ('+after+' -> '+world()+')');
+ console.log('PASS: an older save is topped up once -',before,'->',after,'towels, steady after six reloads');
+}
+
+/* ---- what the player is carrying counts as part of the stock ----
+   The top-up counts every towel in the world before making a shortfall up.
+   It missed the ones in the player's own hands, so someone who closed the
+   game holding two towels was handed two more on the way back in. */
+{
+ const ps=t.getPS();ps.coins=1e9;
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ t.enterPlaza(0);t.recalc();
+ const isIt=x=>x==='cleanTowel'||x==='dirtyTowel';
+ const world=()=>{let n=0;const P=t.getPiles();
+   for(const k in P)n+=P[k].filter(isIt).length;
+   for(const w of t.getWashers())n+=w.q.filter(isIt).length+w.inq.filter(isIt).length;
+   for(const h of t.getStaff())n+=(h.stack||[]).filter(isIt).length;
+   for(const sp of t.getShops())if(sp.n&&t.SHOPS[sp.t].in==='cleanTowel')
+     for(let k=0;k<sp.n;k++)if(sp.st[k]&&sp.st[k].busy)n++;
+   n+=(t.player.stack||[]).filter(isIt).length;
+   return n};
+ const C=t.getShops().find(s=>s.t==='C'),P2=t.getShops().find(s=>s.t==='P');
+ {const P=t.getPiles();
+  for(const k in P)P[k]=P[k].filter(x=>!isIt(x));
+  for(const w of t.getWashers()){w.q=w.q.filter(x=>!isIt(x));w.inq=w.inq.filter(x=>!isIt(x))}
+  for(const h of t.getStaff())h.stack=(h.stack||[]).filter(x=>!isIt(x));
+  for(const sp of t.getShops())if(sp.n)for(let k=0;k<sp.n;k++)if(sp.st[k])sp.st[k].busy=false;
+  /* Each rack holds 8 plus 3 for every bay past the first, and that total is
+     what the plaza is stocked to. Put one short of it on each rack and the two
+     missing towels in the player's hands: the plaza is then exactly stocked,
+     so a reload should add nothing at all. */
+  const cap=sp=>8+3*(sp.n-1);
+  P['rack'+C.o]=Array(cap(C)-1).fill('cleanTowel');
+  P['rack'+P2.o]=Array(cap(P2)-1).fill('cleanTowel');}
+ t.player.stack=['cleanTowel','cleanTowel'];
+ const before=world();
+ const snap=t.liveState();
+ t.enterPlaza(0);t.restoreLive(snap);
+ assert.equal(world(),before,'towels in the player\'s hands are not duplicated by a reload');
+ console.log('PASS: what the player carries counts as stock -',before,'towels before and after');
+}

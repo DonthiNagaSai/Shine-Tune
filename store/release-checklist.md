@@ -1,6 +1,6 @@
 # Shine & Tune — initial Play Store release checklist
 
-Prepared 21 December 2026. This is a draft for developer review, not a submitted store declaration. The developer has approved merging the changes from naga to main after the release build passes.
+Prepared 21 December 2026. This is a draft for developer review, not a submitted store declaration. The developer approved the release-preparation changes; PR #4 is merged to main.
 
 ## Build and privacy
 
@@ -11,11 +11,11 @@ Prepared 21 December 2026. This is a draft for developer review, not a submitted
 - [x] Android backup and device-transfer exclusions are configured. Progress may not restore on another device.
 - [x] Local source smoke tests cover privacy navigation and gameplay regression cases.
 - [x] CI [run 10](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50894941513) passed at fc8bdb1: debug APK, unsigned AAB, and bundled privacy policy verification.
-- [ ] Verify the new CI run with the corrected adaptive foreground and the build-time safe-zone check.
+- [x] PR [run 11](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50899402000) and main [run 12](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50899990951) passed with the corrected adaptive foreground and build-time safe-zone check (32.21dp radius, 33dp limit).
 - [ ] Install the new APK on real phones. Confirm new launcher icon, offline privacy screen, hardware Back, saved progress across restarts, gameplay performance, and a full first session. Test a smaller phone and a newer Android version.
-- [ ] Verify the final public privacy URL after the approved merge: https://donthinagasai.github.io/Shine-Tune/privacy.html (must load without login).
+- [x] Verified the revised public privacy policy at https://donthinagasai.github.io/Shine-Tune/privacy.html and the privacy dialog on the deployed web game.
 - [ ] Securely create or select the developer's upload keystore. Sign the release AAB; verify the signature and package name. Do not commit passwords or private keys to GitHub. Retain a secure backup of the key.
-- [ ] Merge approved PR from naga to main, then verify the release build corresponds to the approved code.
+- [x] Merged approved [PR #4](https://github.com/DonthiNagaSai/Shine-Tune/pull/4) into main at b56680d. Run 12 produced the [debug APK](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50899990951/artifacts/17480487027) and [unsigned release AAB](https://github.com/DonthiNagaSai/Shine-Tune/actions/runs/50899990951/artifacts/17480641614). Subsequent checklist-only edits do not change the app binaries.
 
 ## Listing draft
 
