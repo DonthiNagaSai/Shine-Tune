@@ -2,7 +2,7 @@
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
 const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -259,10 +259,10 @@ t.enterPlaza(0);
    turn back to it before a car wash could ever save up its larger draw, so the
    car queue sat at its cap of four and no new car ever arrived. */
 {
- t.enterPlaza(0);
- const ps=t.getPS();ps.coins=1e9;
- for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1','hL0'])ps.b[k]=1;
- t.recalc();
+ t.S.pl[0]=t.newPS();t.enterPlaza(0);
+ const ps=t.getPS();ps.coins=1e9;ps.u.pump=1;
+ for(const k of ['oC','cash','w1','w2','sC1','hC0','hC1','lr1','tr1'])ps.b[k]=1;
+ t.enterPlaza(0);t.player.x=5;t.player.y=19;
  const shops=t.getShops(),car=shops.find(s=>s.t==='C');
  assert(car&&car.n>=2,'the car wash is open with two bays');
  const wu=t.waterUsers();
@@ -382,6 +382,9 @@ t.enterPlaza(0);
     one that still needs washing, one that is already finished. */
  t.getStaff()[0].stack=['dirtyBag'];
  t.getStaff()[1].stack=['cleanTowel'];
+ // This test deliberately replaces inventories. Do not leave unrelated
+ // customer debts for the new missing-garment repair to satisfy.
+ t.getShops().find(s=>s.t==='L').q=[];
  const before=held();
  /* Count the finished towel wherever it may legitimately end up: on a rack
     waiting for it, on the counter, in a depot, or still in their arms when
@@ -618,4 +621,64 @@ t.enterPlaza(0);
  t.enterPlaza(0);t.restoreLive(snap);
  assert.equal(world(),before,'towels in the player\'s hands are not duplicated by a reload');
  console.log('PASS: what the player carries counts as stock -',before,'towels before and after');
+}
+
+/* ---- Recover stuck orders without duplicating any surviving garments. ---- */
+{
+ const fresh=()=>{t.S.pl[0]=t.newPS();const ps=t.S.pl[0];Object.assign(ps.b,{cash:1,lr1:1,w1:1});t.enterPlaza(0);t.player.x=5;t.player.y=19;return ps};
+ const ps=fresh(),snap=t.liveState(),l=snap.shops.find(s=>s.t==='L');
+ // Five customers, including a partially served order and one not yet dropped.
+ l.q=[[3,1,true],[2,0,true],[2,1,true],[2,0,true],[5,0,false]].map(([need,got,dropped],i)=>{
+   const [x,y]=t.lqSlot(i);return {need,got,dropped,arr:dropped,x,y,waited:45}
+ });
+ // Seven outstanding; five surviving garments across valid and invalid locations.
+ snap.piles.hamper=[];snap.piles.counter=['dirtyBag'];
+ snap.washers[0].inq=['dirtyBag','cleanBag',null];
+ snap.stack=['cleanBag'];snap.staff[0].stack=['dirtyBag'];
+ ps.coins=321;ps.live=snap;t.enterPlaza(0);
+ const isBag=x=>x==='dirtyBag'||x==='cleanBag';
+ const inventory=()=>[...Object.values(t.getPiles()).flat(),...t.player.stack,
+   ...t.getStaff().flatMap(h=>h.stack),...t.getWashers().flatMap(w=>[...w.q,...w.inq])].filter(isBag).length;
+ assert.equal(inventory(),7,'only the two missing garments are restored');
+ assert.equal(ps.coins,321,'balances are unchanged');
+ assert.equal(t.getPiles().counter.includes('dirtyBag'),false,'incorrect counter item is rerouted');
+ assert.equal(t.getWashers()[0].inq.includes('cleanBag'),false,'clean bags are not rewashed');
+ assert.equal(t.getWashers()[0].inq.includes(null),false,'invalid old items are discarded');
+ for(let i=0;i<3;i++){ps.live=t.liveState();t.enterPlaza(0);assert.equal(inventory(),7,'reopening does not duplicate bags')}
+ const laundry=t.getShops().find(s=>s.t==='L'),before=laundry.cash;
+ for(let i=0;i<120*20;i++)t.update(.05);
+ assert(laundry.cash>before,'recovered customers get served');
+ console.log('PASS: missing customer laundry restored exactly once; old queue resumes');
+}
+
+/* ---- Every full washer gets a turn even when washer zero is always ready. ---- */
+{
+ t.S.pl[0]=t.newPS();Object.assign(t.S.pl[0].b,{w1:1,w2:1,w3:1,w4:1,w5:1});
+ t.enterPlaza(0);t.player.x=5;t.player.y=19;t.tank.w=0;
+ const washers=t.getWashers(),starts=Array(6).fill(0);
+ for(let tick=0;tick<180*20;tick++){
+   const running=washers.map(w=>w.run);
+   for(let j=0;j<6;j++){const w=washers[j];while(w.inq.length<5)w.inq.push('dirtyTowel');t.getPiles()['wout'+j].length=0}
+   t.update(.05);
+   washers.forEach((w,j)=>{if(w.run&&!running[j])starts[j]++});
+ }
+ assert(starts.every(n=>n>=2),'all washers start cycles: '+starts);
+ assert(Math.max(...starts)-Math.min(...starts)<=1,'water turns stay fair: '+starts);
+ console.log('PASS: each of six heavily loaded washers receives water - '+starts.join(' / '));
+}
+
+/* ---- Reproduce tester's expanded first plaza at the base water-pump level. ---- */
+{
+ t.S.pl[0]=t.newPS();
+ Object.assign(t.S.pl[0].b,{cash:1,lr1:1,lr2:1,lr3:1,w1:1,w2:1,w3:1,w4:1,w5:1,
+   oC:1,sC1:1,sC2:1,hC0:1,hC1:1,hC2:1,oP:1,sP1:1,sP2:1,hP0:1,hP1:1,hP2:1,tr1:1,tr2:1,tr3:1});
+ t.enterPlaza(0);t.player.x=5;t.player.y=19;
+ const active=t.getShops().filter(s=>['L','C','P'].includes(s.t));
+ let cash=active.map(s=>s.cash);
+ for(let interval=0;interval<10;interval++){
+   for(let n=0;n<120*20;n++)t.update(.05);
+   for(let j=0;j<active.length;j++)assert(active[j].cash>cash[j],active[j].t+' stopped earning during interval '+interval);
+   cash=active.map(s=>s.cash)
+ }
+ console.log('PASS: laundry, car wash and pet salon all earn in every 2-minute window for 20 minutes - '+cash.join(' / '));
 }
