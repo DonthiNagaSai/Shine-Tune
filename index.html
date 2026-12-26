@@ -404,7 +404,7 @@ const tankCap=()=>20+15*lvl('tank'),pumpRate=()=>.8+.7*lvl('pump');
 /* A customer that has not reached its spot after this long is recovered rather
    than left holding the place. Normal arrivals take under six seconds. */
 const STUCK_IN=15;
-let waterTurn=0,waterT=0,waterHold=0;
+let waterTurn=0,waterT=0,waterHold=0,washerTurn=0,laundryCheckT=0;
 /* A turn lasts WATER_TURN_S, but it is not given up until its holder could
    actually draw — capped at WATER_HOLD_MAX so a shop with a big draw cannot sit
    on the tap and starve the shops that only need a unit or two. */
@@ -461,6 +461,7 @@ function enterPlaza(i){
   SEQ=buildSeq();UPG=buildUpg();recalc();calcBounds();
   PS.seqN=SEQ.length;   /* denominator for the plaza's progress, kept with the save */
   tank.w=tankCap();tank.dryT=0;
+  waterTurn=waterT=waterHold=washerTurn=laundryCheckT=0;
   for(const sp of shops)stockUp(sp);
   for(const d of depots)piles['dep'+d.s]=depotLive(d.s)?Array(5).fill(d.s):[];
   const start=lau?[4,12.6]:[shops[0].bx+1,shops[0].by+(shops[0].kind==='car'?3.6:3.2)];
@@ -490,7 +491,7 @@ function serCust(c){const o={};
   return o}
 function liveState(){
   if(SIM||!shops.length)return null;
-  return{v:LIVE_V,tank:tank.w,dry:tank.dryT,px:player.x,py:player.y,stack:player.stack.slice(),
+  return{v:LIVE_V,tank:tank.w,dry:tank.dryT,washerTurn,px:player.x,py:player.y,stack:player.stack.slice(),
     /* Hired hands were dropping whatever they carried whenever the game was
        reopened: the items simply vanished from the plaza's economy. */
     staff:staff.map(s=>({id:s.id,x:s.x,y:s.y,stack:(s.stack||[]).slice()})),
@@ -503,13 +504,14 @@ function restoreLive(L){
   try{
     if(typeof L.tank==='number')tank.w=Math.max(0,Math.min(tankCap(),L.tank));
     if(typeof L.dry==='number')tank.dryT=L.dry;
+    if(lau&&Number.isInteger(L.washerTurn)&&L.washerTurn>=0)washerTurn=L.washerTurn%lau.n;
     if(Array.isArray(L.stack))player.stack=L.stack.filter(s=>typeof s==='string').slice(0,carryCap());
 
     if(typeof L.px==='number'&&typeof L.py==='number'){player.x=cam.x=L.px;player.y=cam.y=L.py}
     (L.washers||[]).forEach((w,i)=>{const t=washers[i];if(!t||!w)return;
-      t.q=Array.isArray(w.q)?w.q.slice():[];t.inq=Array.isArray(w.inq)?w.inq.slice():[];
+      t.q=Array.isArray(w.q)?w.q.filter(it=>typeof it==='string'):[];t.inq=Array.isArray(w.inq)?w.inq.filter(it=>typeof it==='string'):[];
       t.t=+w.t||0;t.run=!!w.run;t.idle=+w.idle||0});
-    for(const k in(L.piles||{}))if(Array.isArray(piles[k])&&Array.isArray(L.piles[k]))piles[k]=L.piles[k].slice();
+    for(const k in(L.piles||{}))if(Array.isArray(piles[k])&&Array.isArray(L.piles[k]))piles[k]=L.piles[k].filter(it=>typeof it==='string');
     /* Runs after the piles are back: an item handed to a rack here would be
        wiped by the pile restore if this came first.
        Match saved hands to the ones this plaza has now; a crew that has since
@@ -549,6 +551,7 @@ function restoreLive(L){
         else d.c=null;
         d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
     topUpClosed();   /* last, once every towel in the save is back where it was */
+    repairLaundry(); /* old builds could lose orders carried by staff */
     return true
   }catch(e){return false}}
 function seedScene(){
@@ -837,6 +840,40 @@ function topUpClosed(){
     while(have<want){const sp=kinds[kind][i++%kinds[kind].length],k='rack'+sp.o;
       if(!piles[k])piles[k]=[];piles[k].push(kind);have++}}
 }
+/* An order is a promise: each dropped, unserved garment must still exist
+   somewhere. Old saves did not preserve staff inventories, and could leave
+   five customers waiting forever for bags that no longer existed. Count
+   both clean and dirty bags, including the player's hands, staff and every
+   washer. Restore only missing garments; never create more on each reload.
+   Also return bags from old, invalid drop locations to the correct pile. */
+function repairLaundry(){
+  if(!lau)return;
+  const bag=it=>it==='dirtyBag'||it==='cleanBag';
+  let have=0;
+  for(const k in piles){
+    const p=piles[k];
+    for(let i=p.length-1;i>=0;i--){
+      const it=p[i];if(!bag(it))continue;
+      const valid=it==='dirtyBag'?k==='hamper':k==='counter'||(/^wout\d+$/.test(k)&&PD[k]);
+      if(!valid){p.splice(i,1);piles[it==='dirtyBag'?'hamper':'counter'].push(it)}
+    }}
+  /* Clean bags in a washer cannot be washed again. Move them out, including
+     any saved items in an unbuilt washer that would never be processed. */
+  for(let i=0;i<washers.length;i++){
+    const w=washers[i];
+    for(const p of [w.q,w.inq])for(let j=p.length-1;j>=0;j--){
+      const it=p[j];if(!bag(it))continue;
+      if(it==='cleanBag'||i>=lau.n){p.splice(j,1);piles[it==='dirtyBag'?'hamper':'counter'].push(it)}
+    }}
+  for(const k in piles)have+=piles[k].filter(bag).length;
+  for(const w of washers)have+=w.q.filter(bag).length+w.inq.filter(bag).length;
+  for(const h of staff)have+=(h.stack||[]).filter(bag).length;
+  have+=player.stack.filter(bag).length;
+  let want=0;
+  for(const c of lau.q)if(c.dropped&&Number.isFinite(c.need)&&Number.isFinite(c.got)){
+    want+=Math.max(0,Math.min(5,Math.floor(c.need))-Math.max(0,Math.floor(c.got)))}
+  while(have<want){piles.hamper.push('dirtyBag');have++}
+}
 function stockUp(sp){const S0=SHOPS[sp.t];if(!sp.n||!S0.in)return;
   const k='rack'+sp.o;if(!piles[k])piles[k]=[];
   for(let i=piles[k].length;i<stockTarget(sp);i++)piles[k].push(S0.in)}
@@ -904,12 +941,24 @@ function update(dt){
   if(waterT>=WATER_TURN_S){waterT=0;const u=waterUsers();
     if(u.length>1&&(tank.w>=drawNeed(u[waterTurn%u.length])||waterHold>=WATER_HOLD_MAX)){
       waterTurn=(waterTurn+1)%u.length;waterHold=0}}
-  /* washers */
-  if(lau)for(let i=0;i<lau.n;i++){const w=washers[i],out='wout'+i;
-    if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)if(CLEANED[it])piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
-    else{while(w.q.length<loadCap()&&w.inq.length){w.q.push(w.inq.shift());fly(w.q[w.q.length-1],LWX(i)-.8,8.0,.5,LWX(i),8.0,.6)}
-      if(w.q.length){w.idle+=dt;if((w.q.length>=loadCap()||w.idle>.6)&&piles[out].length<24){
-        if(mayDraw('L',w.q.length)){tank.w-=w.q.length;tookWater('L');w.run=true;w.t=0}else tank.dryT=1.5}}}}
+  /* Finish cycles and queue loads first, then let ready washers take
+     turns at the shared tap. A fixed index order could give washer zero
+     every drop of water while full washers farther down the row sat idle.
+     Keep the waiting washer's turn until its entire load can draw. */
+  if(lau){
+    for(let i=0;i<lau.n;i++){const w=washers[i],out='wout'+i;
+      if(w.run){w.t+=dt;if(w.t>=washTime()){for(const it of w.q)if(CLEANED[it])piles[out].push(CLEANED[it]);w.q=[];w.run=false;w.t=0;sfx('ding')}}
+      else{while(w.q.length<loadCap()&&w.inq.length){w.q.push(w.inq.shift());fly(w.q[w.q.length-1],LWX(i)-.8,8.0,.5,LWX(i),8.0,.6)}
+        if(w.q.length)w.idle+=dt}}
+    const first=washerTurn%lau.n;
+    for(let j=0;j<lau.n;j++){
+      const i=(first+j)%lau.n,w=washers[i];
+      if(w.run||!w.q.length||(w.q.length<loadCap()&&w.idle<=.6)||piles['wout'+i].length>=24)continue;
+      washerTurn=i;
+      if(!mayDraw('L',w.q.length)){tank.dryT=1.5;break}
+      tank.w-=w.q.length;tookWater('L');w.run=true;w.t=0;washerTurn=(i+1)%lau.n
+    }
+  }
   /* depots refill */
   for(const d of depots){if(!depotLive(d.s))continue;d.t-=dt;if(d.t<=0){d.t=.4;const k='dep'+d.s;if(piles[k].length<14)piles[k].push(d.s)}}
   for(const sp of shops)sp.t==='L'?updLaundry(sp,dt):updShop(sp,dt);
@@ -926,6 +975,7 @@ function update(dt){
   if(!SIM){spawnTr-=dt;if(spawnTr<=0){spawnTr=rnd(2.5,6);traffic.push({x:PB.x1+13,col:pick(CARCOL)})}
     for(let i=traffic.length-1;i>=0;i--){traffic[i].x-=6*dt;if(traffic[i].x<PB.x0-15)traffic.splice(i,1)}}
   for(const h of staff)updStaff(h,dt);
+  if(lau&&!SIM){laundryCheckT+=dt;if(laundryCheckT>=5){laundryCheckT=0;repairLaundry()}}
   earnT+=dt;if(earnT>=30){const r=earnAcc/earnT;PS.rate=PS.rate?PS.rate*.6+r*.4:r;earnAcc=0;earnT=0}
   if(SIM)return;
   for(let i=fx.length-1;i>=0;i--){fx[i].t+=dt/.22;if(fx[i].t>=1)fx.splice(i,1)}
@@ -943,7 +993,8 @@ function updLaundry(sp,dt){
     if(c.arr&&!c.dropped){c.dropped=true;for(let j=0;j<c.need;j++){piles.hamper.push('dirtyBag');fly('dirtyBag',c.x,c.y,.6,LHAMP[0],LHAMP[1],.4)}}});
   const h=sp.q[0];sp.t0=(sp.t0||0)-dt;
   if(h&&h.arr){const f=sf(has('cash'),LSERVE[0],LSERVE[1],'cash');
-    if(f>0&&sp.t0<=0&&piles.counter.length){piles.counter.pop();h.got++;sp.t0=.22/f;fly('cleanBag',LCOUNT[0],LCOUNT[1],.8,h.x,h.y,.6);
+    const j=piles.counter.lastIndexOf('cleanBag');
+    if(f>0&&sp.t0<=0&&j>=0){piles.counter.splice(j,1);h.got++;sp.t0=.22/f;fly('cleanBag',LCOUNT[0],LCOUNT[1],.8,h.x,h.y,.6);
       if(h.got>=h.need){pay(sp,h.need*price(sp)*(h.combo?1.5:1),h);sp.q.shift();depart(h)}}}}
 function updShop(sp,dt){
   const S0=SHOPS[sp.t],n=sp.n;if(!n)return;
@@ -1133,6 +1184,11 @@ function advice(){
   if(stockWarn){const d=supplySrc(SHOPS[stockWarn.t].in);return d?A('h_stock',d.x,d.y):A('h_stock')}
   if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
   if(tank.dryT>0)return A('h_water');
+  if(lau&&lau.q[0]?.arr&&lau.q[0].waited>30){
+    if(!has('cash')&&piles.counter.includes('cleanBag'))return A('h_serve',LSERVE[0],LSERVE[1]);
+    for(let i=0;i<lau.n;i++)if(count('wout'+i,['cleanBag']))return A('h_ready',LWX(i),9.1);
+    if(piles.hamper.length&&totalWRoom()>0)return A('h_hamper',LHAMP[0],LHAMP[1])
+  }
   for(const sp of shops)if(sp.cash>=price(sp)*4){const c=cashAt(sp);return A('h_cash',c[0],c[1])}
   let bp=null;for(const p of visPads())if(PS.coins>=p.cost-(PS.pp[p.id]||0)&&(!bp||p.cost<bp.cost))bp=p;
   if(bp)return A('h_buy',bp.x,bp.y,padLabel(bp));
