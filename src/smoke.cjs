@@ -385,6 +385,12 @@ t.enterPlaza(0);
  // This test deliberately replaces inventories. Do not leave unrelated
  // customer debts for the new missing-garment repair to satisfy.
  t.getShops().find(s=>s.t==='L').q=[];
+ // Give the towel racks their normal stock first; otherwise the separate
+ // legitimate old-save towel top-up can add items during this reload.
+ for(const sp of t.getShops())if(sp.n&&t.SHOPS[sp.t].in==='cleanTowel'){
+   const rack=t.getPiles()['rack'+sp.o];
+   while(rack.length<8+3*(sp.n-1))rack.push('cleanTowel')
+ }
  const before=held();
  /* Count the finished towel wherever it may legitimately end up: on a rack
     waiting for it, on the counter, in a depot, or still in their arms when
