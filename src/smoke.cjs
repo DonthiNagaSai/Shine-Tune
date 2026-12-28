@@ -688,3 +688,35 @@ t.enterPlaza(0);
  }
  console.log('PASS: laundry, car wash and pet salon all earn in every 2-minute window for 20 minutes - '+cash.join(' / '));
 }
+
+/* ---- a day away pays for a day, however often the game is opened ----
+   The four hours of takings used to be counted from the last save, so
+   reopening after a four-hour gap paid out in full every time: six check-ins
+   earned a full day's takings for half an hour of play. Reported by a tester
+   as "earning most of the money from being offline". */
+{
+ const ps=t.getPS();
+ for(const k of ['oC','oP','oK','cash','w1','w2','w3','sC1','sP1','hC0','hC1','hP0','lr1','lr2','tr1','tr2','sr1','sr2'])ps.b[k]=1;
+ ps.u.tank=2;ps.u.pump=3;
+ t.enterPlaza(0);t.recalc();
+ for(let i=0;i<60*60;i++)t.update(.05);
+ t.getPS().offlineRate=t.autonomousRate();
+ const H=3600*1000;
+ const dayTotal=opens=>{let now=Date.now(),sum=0;
+   t.S.last=now;t.S.offAt=0;t.S.offUsed=0;
+   for(let i=0;i<opens;i++){now+=(24/opens)*H;sum+=t.awardOffline(now)}
+   return sum};
+ const once=dayTotal(1), six=dayTotal(6), twelve=dayTotal(12);
+ assert(once>0,'a day away still pays something');
+ /* each payout is rounded down on its own, so several small ones can differ
+    from one big one by a coin or two; what matters is that they do not add up
+    to more than a day */
+ assert(Math.abs(six-once)<=2,'opening six times a day pays the same as opening once ('+six+' vs '+once+')');
+ assert(Math.abs(twelve-once)<=2,'and opening twelve times pays no more again ('+twelve+' vs '+once+')');
+ /* a second day brings a fresh budget */
+ let now=Date.now();t.S.last=now;t.S.offAt=0;t.S.offUsed=0;
+ const d1=t.awardOffline(now+24*H);
+ const d2=t.awardOffline(now+48*H);
+ assert(d2>0&&Math.abs(d2-d1)<=2,'the next day starts a fresh budget');
+ console.log('PASS: a day away pays for a day, not for each visit -',once,'however often it is opened');
+}
