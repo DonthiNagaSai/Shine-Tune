@@ -1,6 +1,6 @@
 /* ---------- build a plaza ---------- */
 function enterPlaza(i){
-  S.cur=i;PS=S.pl[i];PZ=PLAZAS[i];
+  S.cur=i;PS=S.pl[i];PZ=PLZ[i];
   shops=[];lau=null;depots=[];piles={};PD={};washers=[];staff=[];fx=[];parts=[];outs=[];traffic=[];tankers=[];liveExtKept={};
   const def=PZ.shops,hasL=def.indexOf('L')>=0;
   const gorder=hasL?[0,1,2,3,4,5]:[2,3,4,0,1,5];
@@ -20,6 +20,7 @@ function enterPlaza(i){
   for(const sp of shops){const s=SHOPS[sp.t].in;if(!s)continue;
     if(s==='cleanTowel'&&lau)continue;if(sup.indexOf(s)<0)sup.push(s)}
   sup.forEach((s,n)=>{const p=hasL&&n===0?[-3.4,7.3]:DEPOTXY[n];depots.push({s,x:p[0],y:p[1],t:0})});
+  buildStores();   /* before buildSeq: what a plaza sells decides what it offers to buy */
   SEQ=buildSeq();UPG=buildUpg();recalc();calcBounds();
   PS.seqN=SEQ.length;   /* denominator for the plaza's progress, kept with the save */
   tank.w=tankCap();tank.dryT=0;

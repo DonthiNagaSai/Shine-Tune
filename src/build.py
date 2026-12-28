@@ -32,6 +32,7 @@ MODULES = (
     "water",     # sharing the tank between washers and shops
     "plaza",     # enterPlaza: building a plaza from its PLAZAS row
     "live",      # liveState / restoreLive, recalc, the sequence and upgrades
+    "fuel",      # Fuel & Go: underground storage, pumps, tanker deliveries
     "save",      # localStorage, offline earnings
     "sound",
     "helpers",   # toast, fly, burst and friends

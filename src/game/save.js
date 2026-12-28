@@ -86,6 +86,14 @@ function autonomousRate(){
     let throughput=Math.min(stations/svcTime(sp),Math.pow(sp.n,.85)/S0.t);
     if(S0.in==='cleanTowel'&&lau)throughput=Math.min(throughput,towels/2,lau.n*loadCap()/washTime()/2);
     else if(S0.in)throughput=Math.min(throughput,supplies/Math.max(1,depots.length));
+    /* A forecourt can only sell the fuel it has. With nobody hired to meet the
+       tankers, what is in the ground is the whole of a day away: spread over
+       the four hours that are paid for, that is the most it can earn. Hire the
+       hand and the deliveries keep coming while the game is shut. */
+    if(S0.fu){const st=storeOf(sp);
+      if(!st)continue;
+      if(!has('fr1'))throughput=Math.min(throughput,st.w/fuelNeed(sp)/OFF_DAY_S);
+      else throughput=Math.min(throughput,unloadRate()/fuelNeed(sp));}
     if(throughput>0){total+=throughput*price(sp);water+=throughput*(S0.w||0)}
   }
   return total*(water>pumpRate()?pumpRate()/water:1)*.30;

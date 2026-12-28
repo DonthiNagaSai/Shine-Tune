@@ -99,7 +99,23 @@ function renderPanel(){const rows=$('rows');rows.textContent='';let sec=null;
 const plazaPct=i=>{const st=S.pl[i];if(!st||!st.seqN)return null;
   return Math.max(0,Math.min(100,Math.round(100*Object.keys(st.b||{}).length/st.seqN)))};
 function renderMaps(){const rows=$('mrows');rows.textContent='';
-  PLAZAS.forEach((p,i)=>{const row=el('div','row'),info=el('div','info');info.appendChild(el('div','name',(i+1)+'. '+tr('p'+i)));
+  /* The chapters, above the plazas of whichever one is open. A chapter that
+     has nothing built yet is listed as coming, so the map shows where the
+     game is going without pretending the rest is ready. */
+  if(CHAPTERS.some(c=>c.id!==S.chap&&chapterPlazas(c.id).length)){
+    for(const c of CHAPTERS){
+      const built=chapterPlazas(c.id).length;
+      if(!built&&c.id!==CH0)continue;
+      const row=el('div','row'),info=el('div','info');
+      info.appendChild(el('div','name',tr('ch_'+c.id)));
+      info.appendChild(el('div','desc',chapterDone(c.id)?tr('complete'):chapterOpen(c.id)?tr('chOpen'):tr('chShut')));
+      const b=el('button');b.type='button';b.id='chap-'+c.id;
+      if(c.id===S.chap){b.textContent=tr('here');b.disabled=true}
+      else if(!chapterOpen(c.id)){b.textContent=tr('locked');b.disabled=true}
+      else{b.textContent=tr('go');b.addEventListener('click',()=>{enterChapter(c.id);closeSheet();curAdvice=advice()})}
+      row.append(info,b);rows.appendChild(row)}
+  }
+  PLZ.forEach((p,i)=>{const row=el('div','row'),info=el('div','info');info.appendChild(el('div','name',(i+1)+'. '+tr(p.nm||('p'+i))));
     info.appendChild(el('div','desc',p.shops.map(s=>tr(s)).join(' · ')));
     /* A plaza opens when the one before it is finished, and progress is how much
        of its build-out has been bought. A plaza never visited has no denominator
@@ -217,7 +233,7 @@ cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJ
 cv.addEventListener('lostpointercapture',e=>{if(joy&&e.pointerId===joy.id)joy=null});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 
-window.__paceSim=function(pi,gamma,maxH,m){SIM=true;S.pl[pi]=newPS();if(gamma)PLAZAS[pi].g=gamma;if(m)PLAZAS[pi].m=m;
+window.__paceSim=function(pi,gamma,maxH,m){SIM=true;S.pl[pi]=newPS();if(gamma)PLZ[pi].g=gamma;if(m)PLZ[pi].m=m;
   enterPlaza(pi);simLog=[];const max=(maxH||14)*3600;
   while(PS.time<max&&!PS.done)update(.1);
   const out={hours:PS.time/3600,done:PS.done,n:simLog.length,log:simLog,rate:PS.rate};SIM=false;simLog=null;return out};

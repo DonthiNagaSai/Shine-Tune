@@ -103,6 +103,7 @@ function restoreLive(L){
         else d.c=null;
         d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
     extRestore(L.ext);
+    restoreStores();
     topUpClosed();   /* last, once every towel in the save is back where it was */
     repairLaundry(); /* old builds could lose orders carried by staff */
     return true
@@ -162,9 +163,10 @@ function buildSeq(){
       const q=padAt(sp,k);A('h'+sp.t+k,b+5*k+1.5,q[0],q[1],'hireN',tr(sp.t)+' '+(k+1))}}
   if(lau)for(let n=1;n<=3;n++)A('lr'+n,5+8*(n-1),4.0+1.6*(n-1),13.0,'hireN',tr('runL'));
   if(anyTowelShop)for(let n=1;n<=TRN();n++)A('tr'+n,7+6*(n-1),8.8+1.35*(n-1),13.0,'hireN',tr('runT'));
+  if(isFuelPlaza())A('fr1',6,HOSE[0],HOSE[1],'hireN',tr('runF'));
   if(anyDepot)for(let n=1;n<=SRN();n++)A('sr'+n,8+5.5*(n-1),lau?15.6+1.35*(n-1):2.0+1.8*(n-1),lau?13.0:20.2,'hireN',tr('runS'));
   it.sort((a,b)=>a.t-b.t);
-  const last=S.cur===PLAZAS.length-1;
+  const last=S.cur===PLZ.length-1;
   it.push({id:'next',x:lau?6.5:16,y:20.4,lab:last?'trophy':'next'});
   /* The opening plots are discounted on a ramp that is gone by the sixth, so a
      new player reaches their first hire while still learning the loop. A bot
@@ -180,11 +182,14 @@ function buildUpg(){
   const u=[{id:'carry',sec:'you',n:5,base:40,r:2.8},{id:'speed',sec:'you',n:4,base:60,r:3}];
   if(depots.length||lau)u.push({id:'sspeed',sec:'staff',n:4,base:150,r:3},{id:'scarry',sec:'staff',n:4,base:200,r:3});
   if(shops.some(s=>SHOPS[s.t].w||s.t==='L'))u.push({id:'tank',sec:'water',n:4,base:120,r:2.8},{id:'pump',sec:'water',n:6,base:90,r:2.5});
+  /* bigger tanks under the forecourt, and a faster hose */
+  if(isFuelPlaza())u.push({id:'store',sec:'fuel',n:4,base:140,r:2.8},{id:'flow',sec:'fuel',n:4,base:110,r:2.6});
   for(const sp of shops){const p=SHOPS[sp.t].p;
     if(sp.t==='L')u.push({id:'Lload',sec:'L',n:4,base:80,r:3.2},{id:'Lwspeed',sec:'L',n:4,base:90,r:3},{id:'Lprice',sec:'L',n:6,base:70,r:2.9});
     else u.push({id:sp.t+'speed',sec:sp.t,n:4,base:6*p,r:3},{id:sp.t+'price',sec:sp.t,n:6,base:4.5*p,r:2.9})}
   return u}
 const secOn=s=>{if(s==='you')return true;if(s==='staff')return staff.length>0;
+  if(s==='fuel')return isFuelPlaza();
   if(s==='water')return true;const sp=shops.find(x=>x.t===s);return sp&&sp.n>0};
 
 /* Fuel & Go's deliveries. Registered now, with nothing yet creating one, so the

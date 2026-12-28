@@ -15,7 +15,7 @@ const ACH=[
   {id:'firstPlaza',ok:()=>S.pl.some(p=>p.done)},
   {id:'served100', ok:()=>(PS.served||0)>=100},
   {id:'perfect',   ok:()=>(PS.served||0)>=10&&PS.mood>=99.5},
-  {id:'allPlazas', ok:()=>S.maxP>=PLAZAS.length-1}];
+  {id:'allPlazas', ok:()=>S.maxP>=PLZ.length-1}];
 /* one VIP is a customer, not 'customers' - the other targets never reach 1 */
 const objLabel=e=>(e.id==='vip'&&e.t===1)?tr('o_vip1'):tr('o_'+e.id,fmt(e.t));
 const objReward=d=>Math.max(5,nice(PZ.pm*(25+18*Math.min(d,8))));
@@ -182,7 +182,7 @@ function buyPad(p){
   for(const sp of shops){const S0=SHOPS[sp.t];if(!sp.n||!S0.in)continue;
     if(p.id!=='o'+sp.t&&p.id!=='s'+sp.t+(sp.n-1))continue;
     if(closedLoop(S0.in)||!piles['rack'+sp.o].length)stockUp(sp)}
-  if(p.id==='next'){PS.done=true;if(S.cur<PLAZAS.length-1)S.maxP=Math.max(S.maxP,S.cur+1)}
+  if(p.id==='next'){PS.done=true;if(S.cur<PLZ.length-1)S.maxP=Math.max(S.maxP,S.cur+1)}
   if(SIM)return;
   burst(p.x,p.y,34,['#ffc93c','#4fd39a','#ff6f59','#ffffff','#5b8def']);sfx('buy');vib(30);shockAt(p.x,p.y);
   {const id=p.id,sp2=shops.find(x=>x.t===id[1]);
@@ -191,7 +191,7 @@ function buyPad(p){
    else if(id[0]==='s'&&id.length===3&&sp2){popOn('st'+id.slice(1));shockAt(stX(sp2,+id[2]),sp2.by)}
    else if(id[0]==='h'&&id.length===3)popOn('hp'+id.slice(1));
    else if(id==='cash')popOn('hpL0');}
-  if(p.id==='next'){toast(tr(S.cur<PLAZAS.length-1?'t_done':'t_all'));if(S.cur<PLAZAS.length-1)setTimeout(()=>{if(!sheet)openSheet('maps')},2200)}
+  if(p.id==='next'){toast(tr(S.cur<PLZ.length-1?'t_done':'t_all'));if(S.cur<PLZ.length-1)setTimeout(()=>{if(!sheet)openSheet('maps')},2200)}
   else{const sp=shops.find(s=>'o'+s.t===p.id);
     if(sp&&SHOPS[sp.t].in==='cleanTowel'&&lau&&!S.seen.towel){S.seen.towel=1;toast(tr('t_towels'))}
     else if(sp&&SHOPS[sp.t].in&&!(SHOPS[sp.t].in==='cleanTowel'&&lau)&&!S.seen.part){S.seen.part=1;toast(tr('t_parts'))}

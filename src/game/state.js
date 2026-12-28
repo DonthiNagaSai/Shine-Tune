@@ -3,6 +3,9 @@ const newPS=()=>({coins:0,b:{},u:{},pp:{},rate:0,time:0,done:false,cashBank:{},s
 /* cur, maxP and pl belong to the chapter being played; chapters holds the
    other seven as they were last saved, untouched while they are not open. */
 let S={cur:0,maxP:0,lang:'en',snd:true,mus:true,pl:PLAZAS.map(newPS),last:0,offAt:0,offUsed:0,seen:{},started:false,zoom:1,guide:true,map:true,outfit:0,decor:0,tut:false,chap:CH0,chapters:{}};
+/* The plaza table of the chapter being played. Chapter 1's until another is
+   opened, so every line that reads it keeps working unchanged. */
+let PLZ=PLAZAS;
 let PS=S.pl[0],PZ=PLAZAS[0],SEQ=[];
 let shops=[],lau=null,depots=[],piles={},PD={},washers=[],staff=[],fx=[],parts=[],traffic=[],outs=[],OBS=[],UPG=[];
 let tankers=[];   /* Fuel & Go: deliveries on their round. Empty until that chapter lands. */

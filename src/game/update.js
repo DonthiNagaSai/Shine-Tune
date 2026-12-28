@@ -29,6 +29,7 @@ function update(dt){
       for(let k=0;k<sp.n;k++)if(!has('h'+sp.t+k)&&sp.st[k].c&&sp.st[k].c.arr)n++}
     simF=.65/Math.max(1,n);simBot()}
   else playerUpdate(dt);
+  fuelTick(dt);
   tank.w=Math.min(tankCap(),tank.w+pumpRate()*dt);if(tank.dryT>0)tank.dryT-=dt;
   /* The turn only moves on once its holder could actually have drawn. Rotating
      on the clock alone let the user with the smaller draw take every refill:
@@ -115,9 +116,10 @@ function updShop(sp,dt){
     const hired=has('h'+sp.t+k),pd=padAt(sp,k),f=sf(hired,pd[0],pd[1],'h'+sp.t+k);
     if(!st.busy){
       if(S0.in&&!piles['rack'+sp.o].length){if(!stockWarn)stockWarn=sp;continue}
+      if(S0.fu&&!mayPump(sp)){if(!stockWarn)stockWarn=sp;continue}
       if(S0.w&&!mayDraw(sp.t,S0.w)){tank.dryT=1.5;if(!waterWarn)waterWarn=sp;continue}
       if(f<=0)continue;
-      if(S0.in)piles['rack'+sp.o].pop();if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
+      if(S0.in)piles['rack'+sp.o].pop();if(S0.fu)takeFuel(sp);if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
       st.busy=true;st.prog=0;
       if(c.pet){c.pet.st='table';c.pet.sp=sp;c.pet.k=k}
       st.run=!SIM&&!hired&&!!c.pet&&Math.random()<.22;

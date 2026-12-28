@@ -322,6 +322,40 @@ function draw(dt=.033){
     box(TANK[0],TANK[1],1.25,1.25,.12,.7,'#7d7996');if(f>.02)box(TANK[0],TANK[1],1.15,1.15,1.1*f,.82,'#5fb8ee');
     ctx.globalAlpha=.3;box(TANK[0],TANK[1],1.2,1.2,1.15,.82,'#dfe9f5');ctx.globalAlpha=1;
     if(tank.dryT>0)label(TANK[0],TANK[1],2.5,tr('noWater'),'#ff6f59','#ffffff',12)});
+  /* ---- Fuel & Go ----
+     The tanks are under the forecourt, so what there is to see is the filler
+     hatch and its gauge; the lorry is drawn where it stands. Built from the
+     same box() the rest of the plaza uses, so it sits in the same light. */
+  if(isFuelPlaza()){
+    const hx=TANKER_BAY[0]-.2,hy=TANKER_BAY[1]+2.4;
+    add(hx+hy,()=>{
+      const kinds=Object.keys(stores);
+      box(hx,hy,1.5,1.1,.08,0,'#8e8a7c');                 /* the hatch */
+      box(hx,hy,1.25,.86,.05,.08,'#b4af9d');
+      kinds.forEach((k,i)=>{
+        const st=stores[k],f=st.cap?st.w/st.cap:0,gx=hx-.4+i*.8;
+        box(gx,hy-1.0,.26,.26,.9,0,'#6f6a5e');            /* the gauge post */
+        box(gx,hy-1.0,.34,.34,.1,.9,'#56524a');
+        if(f>.02)box(gx,hy-1.0,.3,.3,.74*f,1.0,f<.25?'#e2574c':'#f0b64a');
+        ctx.globalAlpha=.28;box(gx,hy-1.0,.32,.32,.78,1.0,'#f6efdc');ctx.globalAlpha=1;
+      });
+      if(kinds.length&&kinds.every(k=>stores[k].w<=0))
+        label(hx,hy,2.6,tr('f_dry'),'#ff6f59','#ffffff',12);
+    });
+    for(const tk of tankers)add(tk.x+tk.y+.9,()=>{
+      const wob=tk.st==='wait'&&!REDUCED?Math.sin(gameT*9)*.012:0;
+      box(tk.x+1.15,tk.y+wob,1.5,1.25,1.0,0,'#d8dde4');   /* cab */
+      box(tk.x+1.15,tk.y+wob,1.3,1.05,.22,1.0,'#aab2bd');
+      box(tk.x-.55,tk.y+wob,2.3,1.3,1.15,.1,'#e8a33d');   /* the barrel */
+      box(tk.x-.55,tk.y+wob,2.1,1.1,.14,1.25,'#c9872c');
+      box(tk.x-.55,tk.y-.72+wob,2.0,.1,.5,.45,'#b98a2e');   /* the side stripe */
+      for(const o of [-.95,.0,.95])box(tk.x+o,tk.y+.68+wob,.4,.26,.34,0,'#3d4350');
+      if(tk.st==='wait'&&tk.load>0){
+        const f=tk.load/TANKER_LOAD;
+        box(tk.x-.55,tk.y+1.0+wob,1.9*Math.max(.05,f),.16,.1,1.45,'#f5d98a');
+      }
+    });
+  }
   if(lau){for(let i=0;i<lau.n;i++){const w=washers[i],x=LWX(i);
       add(x+7.6,()=>{const on=w.run,sk=on&&!REDUCED?Math.sin(gameT*40)*.02:0;popSet('w'+i,x,7.6);
         box(x+sk,7.6,1.3,1.15,1.1,0,lvl('Lwspeed')?'#e2eff1':'#f4f4fb');box(x+sk,7.3,1.3,.34,.13,1.1,'#bacbd4');
