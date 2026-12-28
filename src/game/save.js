@@ -1,5 +1,75 @@
 /* ---------- save ---------- */
-const KEY='shine-tune-v1',OLDKEY='suds-screws-v3';
+const KEY='shine-tune-v1',OLDKEY='suds-screws-v3',BAKKEY='shine-tune-unreadable';
+/* Version 1 is every build up to 1.6: one chapter's progress at the top level.
+   Version 2 moves that progress under its chapter id so the other seven can sit
+   beside it. Settings, language and the offline budget stay at the top level,
+   because they belong to the player rather than to a chapter. */
+const SAVE_V=2;
+
+/* Reading a save means reading a file the player's browser may have mangled, a
+   build from a year ago may have written, or a half-finished write may have
+   truncated. Every field goes through one of these, so a missing or absurd
+   value becomes its default instead of an exception or a corrupt plaza. */
+const vNum=(v,d,lo,hi)=>{const n=+v;return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d};
+const vBool=(v,d)=>typeof v==='boolean'?v:d;
+const vObj=v=>(v&&typeof v==='object'&&!Array.isArray(v))?v:{};
+const vArr=v=>Array.isArray(v)?v:[];
+/* A plaza's own state, checked field by field against the shape newPS defines.
+   Without this a save holding coins:"lots" put the string straight into the
+   game, where it spread through every total it touched. Taking the shape from
+   newPS rather than listing the fields here means a field added to a plaza is
+   covered the day it is added. */
+function vPS(raw){
+  const base=newPS(),src=vObj(raw);
+  /* Start from what was saved, so fields newPS does not declare - the daily
+     objectives, the achievements, the live plaza - are kept rather than
+     quietly dropped. Rebuilding only newPS's fields cost a player every
+     objective they had finished. */
+  const out=Object.assign({},src);
+  for(const k in base){
+    const d=base[k],v=src[k];
+    if(typeof d==='number')out[k]=vNum(v,d,0,Number.MAX_SAFE_INTEGER);
+    else if(typeof d==='boolean')out[k]=vBool(v,d);
+    else if(d&&typeof d==='object')out[k]=vObj(v);
+    else if(!(k in out))out[k]=d;
+  }
+  return out;
+}
+
+/* Each step upgrades one version to the next, so a save from any past build
+   walks forward to the current one. A step never reads a field it has not been
+   handed: if the old save lacks it, the default below applies. */
+const MIGRATIONS={
+  /* Everything at the top of a v1 save was Shine & Tune's, so it all moves
+     under that chapter and nothing is dropped. */
+  1:d=>({v:2,
+    lang:d.lang,snd:d.snd,mus:d.mus,zoom:d.zoom,guide:d.guide,map:d.map,
+    outfit:d.outfit,decor:d.decor,tut:d.tut,seen:d.seen,
+    last:d.last,offAt:d.offAt,offUsed:d.offUsed,
+    chap:CH0,chapters:{[CH0]:{cur:d.cur,maxP:d.maxP,pl:vArr(d.pl)}}})
+};
+/* A save with no version is a v1 save: the field did not exist before 1.6. */
+function migrate(d){
+  let v=vNum(d.v,1,1,999);
+  while(v<SAVE_V){
+    const step=MIGRATIONS[v];
+    if(!step)return null;           /* a version we have no route from */
+    d=step(d);
+    const next=vNum(d.v,v+1,1,999);
+    if(next<=v)return null;         /* a step that does not advance would spin */
+    v=next;
+  }
+  return d;
+}
+
+/* A save that could not be read is copied aside rather than left to be written
+   over by the fresh one that replaces it, so a player's progress is still on
+   their device if the fault turns out to be ours. */
+let saveFault=null;
+function keepUnreadable(raw,why){
+  saveFault=why;
+  try{localStorage.setItem(BAKKEY,raw)}catch(e){}
+}
 function autonomousRate(){
   let total=0,water=0;
   const runners=k=>staff.filter(h=>h.type===k).reduce((a,h)=>a+sCap(h)*sSpeed(h)/15,0);
@@ -22,7 +92,42 @@ function autonomousRate(){
 }
 function saveData(){
   if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();PS.live=liveState();S.last=Date.now()}
-  return {cur:S.cur,maxP:S.maxP,lang:S.lang,snd:S.snd,mus:S.mus,pl:S.pl,last:S.last,offAt:S.offAt,offUsed:S.offUsed,seen:S.seen,zoom:S.zoom,guide:S.guide,map:S.map,outfit:S.outfit,decor:S.decor,tut:S.tut};
+  /* The chapter being played lives in the ordinary globals; the rest are
+     carried through exactly as they were read, so a chapter this build has
+     never heard of still survives a round trip. */
+  const chapters=Object.assign({},S.chapters);
+  chapters[S.chap]={cur:S.cur,maxP:S.maxP,pl:S.pl};
+  return {v:SAVE_V,lang:S.lang,snd:S.snd,mus:S.mus,zoom:S.zoom,guide:S.guide,map:S.map,
+    outfit:S.outfit,decor:S.decor,tut:S.tut,seen:S.seen,
+    last:S.last,offAt:S.offAt,offUsed:S.offUsed,
+    chap:S.chap,chapters};
+}
+/* Put a loaded save into S. Split out of start() so the tests can run a save
+   through the same path the game uses, rather than a copy of it that drifts. */
+function readSave(sv){
+  if(!sv||typeof sv!=='object')return false;
+  S.lang=(typeof sv.lang==='string'&&T[sv.lang])?sv.lang:S.lang;
+  S.snd=vBool(sv.snd,true);S.mus=vBool(sv.mus,true);
+  S.zoom=vNum(sv.zoom,1,.65,1.45);
+  S.guide=vBool(sv.guide,true);S.map=vBool(sv.map,true);
+  S.outfit=vNum(sv.outfit,0,0,3)|0;S.decor=vNum(sv.decor,0,0,2)|0;
+  S.tut=vBool(sv.tut,false);S.seen=vObj(sv.seen);
+  S.last=vNum(sv.last,0,0,Number.MAX_SAFE_INTEGER);
+  S.offAt=vNum(sv.offAt,0,0,Number.MAX_SAFE_INTEGER);
+  S.offUsed=vNum(sv.offUsed,0,0,OFF_DAY_S);
+  const chapters=vObj(sv.chapters);
+  S.chap=isChapter(sv.chap)?sv.chap:CH0;
+  /* Inactive chapters are kept as they came, including any id this build does
+     not know: dropping one would destroy a player's progress on an update. */
+  S.chapters={};
+  for(const id in chapters)if(id!==S.chap)S.chapters[id]=chapters[id];
+  const mine=vObj(chapters[S.chap]);
+  const plazas=chapterPlazas(S.chap);
+  S.maxP=vNum(mine.maxP,0,0,Math.max(0,plazas.length-1))|0;
+  S.cur=vNum(mine.cur,0,0,Math.max(0,plazas.length-1))|0;
+  const pl=vArr(mine.pl);
+  S.pl=plazas.map((_,i)=>vPS(pl[i]));
+  return true;
 }
 function save(){if(SIM)return;try{localStorage.setItem(KEY,JSON.stringify(saveData()))}catch(e){}}
 /* A day's worth of takings while away, not a visit's.
@@ -48,6 +153,16 @@ function awardOffline(now=Date.now()){
   if(earned>0){PS.coins+=earned;setMoney(false);save()}
   return earned;
 }
-function loadLocal(){try{const v=localStorage.getItem(KEY);if(v)return JSON.parse(v);
-  const old=localStorage.getItem(OLDKEY);return old?JSON.parse(old):null}catch(e){return null}}
+function loadLocal(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY)||localStorage.getItem(OLDKEY)}catch(e){return null}
+  if(!raw)return null;
+  let data=null;
+  try{data=JSON.parse(raw)}catch(e){keepUnreadable(raw,'not valid JSON');return null}
+  if(!data||typeof data!=='object'||Array.isArray(data)){keepUnreadable(raw,'not a save');return null}
+  let out=null;
+  try{out=migrate(data)}catch(e){keepUnreadable(raw,'migration threw');return null}
+  if(!out)keepUnreadable(raw,'no route from version '+vNum(data.v,1,1,999));
+  return out;
+}
 

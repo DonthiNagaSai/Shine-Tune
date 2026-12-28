@@ -27,6 +27,7 @@ GAME = SRC / "game"
 MODULES = (
     "lang",      # LANGS, T, tr
     "world",     # K, SHOPS, PLAZAS and the rest of the static tables
+    "chapters",  # the eight chapters, and what a chapter's state looks like
     "state",     # S, PS and the mutable world arrays
     "water",     # sharing the tank between washers and shops
     "plaza",     # enterPlaza: building a plaza from its PLAZAS row

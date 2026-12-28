@@ -1,7 +1,7 @@
 /* ---------- build a plaza ---------- */
 function enterPlaza(i){
   S.cur=i;PS=S.pl[i];PZ=PLAZAS[i];
-  shops=[];lau=null;depots=[];piles={};PD={};washers=[];staff=[];fx=[];parts=[];outs=[];traffic=[];
+  shops=[];lau=null;depots=[];piles={};PD={};washers=[];staff=[];fx=[];parts=[];outs=[];traffic=[];tankers=[];liveExtKept={};
   const def=PZ.shops,hasL=def.indexOf('L')>=0;
   const gorder=hasL?[0,1,2,3,4,5]:[2,3,4,0,1,5];
   let ci=0,gi=0;

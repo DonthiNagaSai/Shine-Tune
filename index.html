@@ -366,11 +366,43 @@ const CARCOL=['#e4572e','#5b8def','#ffc914','#76b041','#ef6f9b','#8e7dbe','#f4f1
 const DOGCOL=['#c68b59','#f1e3c8','#6b4a35','#d9d9d9','#e0a458'];
 const STAFFCOL={lr:'#17bebb',tr:'#ef6f9b',sr:'#ffc914'};
 
+/* ---------- chapters ----------
+   Motor City Empire is planned as eight businesses, each with its own plazas,
+   its own money and its own progress. Only the first is built. The other seven
+   are declared here anyway, so the save format carries them from the start: a
+   player who has progress in one chapter keeps it untouched while another is
+   added, and a save written today still reads once chapter six exists.
+
+   A chapter's state lives under its own id and is never mixed with another's.
+   The chapter being played is held in the ordinary globals the game already
+   uses - S.cur, S.maxP, S.pl - so none of the gameplay code needs to know that
+   chapters exist. Saving folds those globals back under the active id; loading
+   lifts them out again. Inactive chapters ride along as untouched blobs. */
+const CHAPTERS=[
+  {id:'shine',   plazas:()=>PLAZAS},
+  {id:'fuel',    plazas:()=>[], soon:true},
+  {id:'trade',   plazas:()=>[], soon:true},
+  {id:'restore', plazas:()=>[], soon:true},
+  {id:'park',    plazas:()=>[], soon:true},
+  {id:'build',   plazas:()=>[], soon:true},
+  {id:'race',    plazas:()=>[], soon:true},
+  {id:'rent',    plazas:()=>[], soon:true}
+];
+const CH0='shine';
+const CHAP=Object.fromEntries(CHAPTERS.map(c=>[c.id,c]));
+const isChapter=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(CHAP,id);
+const chapterPlazas=id=>isChapter(id)?CHAP[id].plazas():[];
+/* A chapter nobody has played yet. Called at runtime, never while this file is
+   being read, so newPS being defined in the next module is fine. */
+const newChapterState=id=>({cur:0,maxP:0,pl:chapterPlazas(id).map(newPS)});
 /* ---------- state ---------- */
 const newPS=()=>({coins:0,b:{},u:{},pp:{},rate:0,time:0,done:false,cashBank:{},served:0,mood:100,tips:0,offlineRate:0,padCosts:{}});
-let S={cur:0,maxP:0,lang:'en',snd:true,mus:true,pl:PLAZAS.map(newPS),last:0,offAt:0,offUsed:0,seen:{},started:false,zoom:1,guide:true,map:true,outfit:0,decor:0,tut:false};
+/* cur, maxP and pl belong to the chapter being played; chapters holds the
+   other seven as they were last saved, untouched while they are not open. */
+let S={cur:0,maxP:0,lang:'en',snd:true,mus:true,pl:PLAZAS.map(newPS),last:0,offAt:0,offUsed:0,seen:{},started:false,zoom:1,guide:true,map:true,outfit:0,decor:0,tut:false,chap:CH0,chapters:{}};
 let PS=S.pl[0],PZ=PLAZAS[0],SEQ=[];
 let shops=[],lau=null,depots=[],piles={},PD={},washers=[],staff=[],fx=[],parts=[],traffic=[],outs=[],OBS=[],UPG=[];
+let tankers=[];   /* Fuel & Go: deliveries on their round. Empty until that chapter lands. */
 const tank={w:20,dryT:0};
 const player={x:4,y:12.6,stack:[],wt:0,still:0,moving:false},cam={x:4,y:12.6};
 let POP={},shock=[],payFx=0,xferT=0,cashT=0,hintT=0,saveT=0,toastT=0,earnAcc=0,earnT=0,curAdvice={k:'h_idle'},sheet=null,hiddenPause=false,gameT=0;
@@ -439,7 +471,7 @@ const cashAt=sp=>sp.t==='L'?LCASH:[sp.bx-(sp.kind==='car'?1.6:1.7),sp.by+(sp.kin
 /* ---------- build a plaza ---------- */
 function enterPlaza(i){
   S.cur=i;PS=S.pl[i];PZ=PLAZAS[i];
-  shops=[];lau=null;depots=[];piles={};PD={};washers=[];staff=[];fx=[];parts=[];outs=[];traffic=[];
+  shops=[];lau=null;depots=[];piles={};PD={};washers=[];staff=[];fx=[];parts=[];outs=[];traffic=[];tankers=[];liveExtKept={};
   const def=PZ.shops,hasL=def.indexOf('L')>=0;
   const gorder=hasL?[0,1,2,3,4,5]:[2,3,4,0,1,5];
   let ci=0,gi=0;
@@ -485,6 +517,31 @@ function enterPlaza(i){
    this does not recognise is ignored rather than trusted: a save written by an
    older build, or a half-written one, must not stop the plaza from loading. */
 const LIVE_V=1;
+/* Entities a later chapter adds to a live plaza: a fuel tanker on its round, a
+   car waiting on a showroom floor. A kind registers how to write itself out and
+   how to read itself back, so adding one is a registration rather than another
+   edit to restoreLive - the function that has broken more often than any other
+   part of this game.
+
+   A kind this build does not recognise is carried through untouched instead of
+   being dropped, so a plaza saved by a newer build opens here without losing
+   the entities that build knew about. */
+const LIVE_EXT={};
+function liveEntity(kind,ser,des){LIVE_EXT[kind]={ser,des}}
+let liveExtKept={};
+function extState(){
+  const out=Object.assign({},liveExtKept);
+  for(const k in LIVE_EXT){try{out[k]=LIVE_EXT[k].ser()}catch(e){delete out[k]}}
+  return out;
+}
+function extRestore(ext){
+  liveExtKept={};
+  if(!ext||typeof ext!=='object'||Array.isArray(ext))return;
+  for(const k in ext){
+    if(LIVE_EXT[k]){try{LIVE_EXT[k].des(ext[k])}catch(e){}}
+    else liveExtKept[k]=ext[k];     /* someone else's entity; keep it as it came */
+  }
+}
 function serCust(c){const o={};
   for(const k in c){if(k==='sp'||k==='path')continue;const v=c[k];
     if(v===null||typeof v!=='object')o[k]=v}
@@ -498,7 +555,8 @@ function liveState(){
     washers:washers.map(w=>({q:w.q.slice(),inq:w.inq.slice(),t:w.t,run:w.run,idle:w.idle})),
     piles:Object.fromEntries(Object.keys(piles).map(k=>[k,piles[k].slice()])),
     shops:shops.map(sp=>({t:sp.t,o:sp.o,q:sp.q.map(serCust),
-      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))}))}}
+      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))})),
+    ext:extState()}}
 function restoreLive(L){
   if(!L||L.v!==LIVE_V)return false;
   try{
@@ -550,6 +608,7 @@ function restoreLive(L){
           d.c=c}
         else d.c=null;
         d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
+    extRestore(L.ext);
     topUpClosed();   /* last, once every towel in the save is back where it was */
     repairLaundry(); /* old builds could lose orders carried by staff */
     return true
@@ -634,8 +693,85 @@ function buildUpg(){
 const secOn=s=>{if(s==='you')return true;if(s==='staff')return staff.length>0;
   if(s==='water')return true;const sp=shops.find(x=>x.t===s);return sp&&sp.n>0};
 
+/* Fuel & Go's deliveries. Registered now, with nothing yet creating one, so the
+   save path for them is built and tested before the chapter depends on it. */
+liveEntity('tankers',
+  ()=>tankers.map(t=>({x:t.x,y:t.y,st:t.st,t:t.t,load:t.load,to:t.to})),
+  v=>{tankers=(Array.isArray(v)?v:[]).filter(t=>t&&typeof t==='object').map(t=>({
+    x:+t.x||0,y:+t.y||0,st:typeof t.st==='string'?t.st:'idle',
+    t:+t.t||0,load:Math.max(0,+t.load||0),to:typeof t.to==='string'?t.to:null}))});
 /* ---------- save ---------- */
-const KEY='shine-tune-v1',OLDKEY='suds-screws-v3';
+const KEY='shine-tune-v1',OLDKEY='suds-screws-v3',BAKKEY='shine-tune-unreadable';
+/* Version 1 is every build up to 1.6: one chapter's progress at the top level.
+   Version 2 moves that progress under its chapter id so the other seven can sit
+   beside it. Settings, language and the offline budget stay at the top level,
+   because they belong to the player rather than to a chapter. */
+const SAVE_V=2;
+
+/* Reading a save means reading a file the player's browser may have mangled, a
+   build from a year ago may have written, or a half-finished write may have
+   truncated. Every field goes through one of these, so a missing or absurd
+   value becomes its default instead of an exception or a corrupt plaza. */
+const vNum=(v,d,lo,hi)=>{const n=+v;return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):d};
+const vBool=(v,d)=>typeof v==='boolean'?v:d;
+const vObj=v=>(v&&typeof v==='object'&&!Array.isArray(v))?v:{};
+const vArr=v=>Array.isArray(v)?v:[];
+/* A plaza's own state, checked field by field against the shape newPS defines.
+   Without this a save holding coins:"lots" put the string straight into the
+   game, where it spread through every total it touched. Taking the shape from
+   newPS rather than listing the fields here means a field added to a plaza is
+   covered the day it is added. */
+function vPS(raw){
+  const base=newPS(),src=vObj(raw);
+  /* Start from what was saved, so fields newPS does not declare - the daily
+     objectives, the achievements, the live plaza - are kept rather than
+     quietly dropped. Rebuilding only newPS's fields cost a player every
+     objective they had finished. */
+  const out=Object.assign({},src);
+  for(const k in base){
+    const d=base[k],v=src[k];
+    if(typeof d==='number')out[k]=vNum(v,d,0,Number.MAX_SAFE_INTEGER);
+    else if(typeof d==='boolean')out[k]=vBool(v,d);
+    else if(d&&typeof d==='object')out[k]=vObj(v);
+    else if(!(k in out))out[k]=d;
+  }
+  return out;
+}
+
+/* Each step upgrades one version to the next, so a save from any past build
+   walks forward to the current one. A step never reads a field it has not been
+   handed: if the old save lacks it, the default below applies. */
+const MIGRATIONS={
+  /* Everything at the top of a v1 save was Shine & Tune's, so it all moves
+     under that chapter and nothing is dropped. */
+  1:d=>({v:2,
+    lang:d.lang,snd:d.snd,mus:d.mus,zoom:d.zoom,guide:d.guide,map:d.map,
+    outfit:d.outfit,decor:d.decor,tut:d.tut,seen:d.seen,
+    last:d.last,offAt:d.offAt,offUsed:d.offUsed,
+    chap:CH0,chapters:{[CH0]:{cur:d.cur,maxP:d.maxP,pl:vArr(d.pl)}}})
+};
+/* A save with no version is a v1 save: the field did not exist before 1.6. */
+function migrate(d){
+  let v=vNum(d.v,1,1,999);
+  while(v<SAVE_V){
+    const step=MIGRATIONS[v];
+    if(!step)return null;           /* a version we have no route from */
+    d=step(d);
+    const next=vNum(d.v,v+1,1,999);
+    if(next<=v)return null;         /* a step that does not advance would spin */
+    v=next;
+  }
+  return d;
+}
+
+/* A save that could not be read is copied aside rather than left to be written
+   over by the fresh one that replaces it, so a player's progress is still on
+   their device if the fault turns out to be ours. */
+let saveFault=null;
+function keepUnreadable(raw,why){
+  saveFault=why;
+  try{localStorage.setItem(BAKKEY,raw)}catch(e){}
+}
 function autonomousRate(){
   let total=0,water=0;
   const runners=k=>staff.filter(h=>h.type===k).reduce((a,h)=>a+sCap(h)*sSpeed(h)/15,0);
@@ -658,7 +794,42 @@ function autonomousRate(){
 }
 function saveData(){
   if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();PS.live=liveState();S.last=Date.now()}
-  return {cur:S.cur,maxP:S.maxP,lang:S.lang,snd:S.snd,mus:S.mus,pl:S.pl,last:S.last,offAt:S.offAt,offUsed:S.offUsed,seen:S.seen,zoom:S.zoom,guide:S.guide,map:S.map,outfit:S.outfit,decor:S.decor,tut:S.tut};
+  /* The chapter being played lives in the ordinary globals; the rest are
+     carried through exactly as they were read, so a chapter this build has
+     never heard of still survives a round trip. */
+  const chapters=Object.assign({},S.chapters);
+  chapters[S.chap]={cur:S.cur,maxP:S.maxP,pl:S.pl};
+  return {v:SAVE_V,lang:S.lang,snd:S.snd,mus:S.mus,zoom:S.zoom,guide:S.guide,map:S.map,
+    outfit:S.outfit,decor:S.decor,tut:S.tut,seen:S.seen,
+    last:S.last,offAt:S.offAt,offUsed:S.offUsed,
+    chap:S.chap,chapters};
+}
+/* Put a loaded save into S. Split out of start() so the tests can run a save
+   through the same path the game uses, rather than a copy of it that drifts. */
+function readSave(sv){
+  if(!sv||typeof sv!=='object')return false;
+  S.lang=(typeof sv.lang==='string'&&T[sv.lang])?sv.lang:S.lang;
+  S.snd=vBool(sv.snd,true);S.mus=vBool(sv.mus,true);
+  S.zoom=vNum(sv.zoom,1,.65,1.45);
+  S.guide=vBool(sv.guide,true);S.map=vBool(sv.map,true);
+  S.outfit=vNum(sv.outfit,0,0,3)|0;S.decor=vNum(sv.decor,0,0,2)|0;
+  S.tut=vBool(sv.tut,false);S.seen=vObj(sv.seen);
+  S.last=vNum(sv.last,0,0,Number.MAX_SAFE_INTEGER);
+  S.offAt=vNum(sv.offAt,0,0,Number.MAX_SAFE_INTEGER);
+  S.offUsed=vNum(sv.offUsed,0,0,OFF_DAY_S);
+  const chapters=vObj(sv.chapters);
+  S.chap=isChapter(sv.chap)?sv.chap:CH0;
+  /* Inactive chapters are kept as they came, including any id this build does
+     not know: dropping one would destroy a player's progress on an update. */
+  S.chapters={};
+  for(const id in chapters)if(id!==S.chap)S.chapters[id]=chapters[id];
+  const mine=vObj(chapters[S.chap]);
+  const plazas=chapterPlazas(S.chap);
+  S.maxP=vNum(mine.maxP,0,0,Math.max(0,plazas.length-1))|0;
+  S.cur=vNum(mine.cur,0,0,Math.max(0,plazas.length-1))|0;
+  const pl=vArr(mine.pl);
+  S.pl=plazas.map((_,i)=>vPS(pl[i]));
+  return true;
 }
 function save(){if(SIM)return;try{localStorage.setItem(KEY,JSON.stringify(saveData()))}catch(e){}}
 /* A day's worth of takings while away, not a visit's.
@@ -684,8 +855,18 @@ function awardOffline(now=Date.now()){
   if(earned>0){PS.coins+=earned;setMoney(false);save()}
   return earned;
 }
-function loadLocal(){try{const v=localStorage.getItem(KEY);if(v)return JSON.parse(v);
-  const old=localStorage.getItem(OLDKEY);return old?JSON.parse(old):null}catch(e){return null}}
+function loadLocal(){
+  let raw=null;
+  try{raw=localStorage.getItem(KEY)||localStorage.getItem(OLDKEY)}catch(e){return null}
+  if(!raw)return null;
+  let data=null;
+  try{data=JSON.parse(raw)}catch(e){keepUnreadable(raw,'not valid JSON');return null}
+  if(!data||typeof data!=='object'||Array.isArray(data)){keepUnreadable(raw,'not a save');return null}
+  let out=null;
+  try{out=migrate(data)}catch(e){keepUnreadable(raw,'migration threw');return null}
+  if(!out)keepUnreadable(raw,'no route from version '+vNum(data.v,1,1,999));
+  return out;
+}
 
 /* ---------- sound ---------- */
 let ac=null,musT=0,musI=0,noiseBuf=null;
@@ -1784,10 +1965,11 @@ function applyLang(){sceneDirty=true;document.documentElement.lang=S.lang;$('wra
 function setLang(l){S.lang=l;applyLang();save()}
 
 function start(data){
-  const sv=(data&&data.pl)?data:loadLocal();
-  if(sv&&sv.pl){S.cur=Math.min(sv.cur||0,PLAZAS.length-1);S.maxP=sv.maxP||0;S.snd=sv.snd!==false;S.mus=sv.mus!==false;S.last=sv.last||0;S.offAt=+sv.offAt||0;S.offUsed=Math.max(0,+sv.offUsed||0);S.seen=sv.seen||{};S.zoom=Math.max(.65,Math.min(1.45,Number(sv.zoom)||1));S.guide=sv.guide!==false;S.map=sv.map!==false;S.outfit=Math.max(0,Math.min(3,sv.outfit|0));S.decor=Math.max(0,Math.min(2,sv.decor|0));
-    S.pl=PLAZAS.map((_,i)=>Object.assign(newPS(),sv.pl[i]||{}));if(sv.lang&&T[sv.lang])S.lang=sv.lang}
-  else{const nl=(navigator.language||'en').slice(0,2).toLowerCase();if(T[nl])S.lang=nl}
+  /* A live reload hands its own state across; anything else comes off disk and
+     through the migration chain first. Both end up in the same shape. */
+  const handed=(data&&(data.pl||data.chapters))?migrate(data):null;
+  const sv=handed||loadLocal();
+  if(!readSave(sv)){const nl=(navigator.language||'en').slice(0,2).toLowerCase();if(T[nl])S.lang=nl}
   fillLang($('langSel'));fillLang($('langSel2'));
   enterPlaza(S.cur);resize();applyLang();const earned=awardOffline();if(earned>0){$('offlineNote').textContent=tr('offNote',fmt(earned));$('offlineNote').hidden=false}updHud();requestAnimationFrame(frame)}
 function go(){if(S.started)return;S.started=true;$('start').hidden=true;audioOn();last=performance.now();save()}

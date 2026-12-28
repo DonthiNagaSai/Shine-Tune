@@ -11,6 +11,31 @@
    this does not recognise is ignored rather than trusted: a save written by an
    older build, or a half-written one, must not stop the plaza from loading. */
 const LIVE_V=1;
+/* Entities a later chapter adds to a live plaza: a fuel tanker on its round, a
+   car waiting on a showroom floor. A kind registers how to write itself out and
+   how to read itself back, so adding one is a registration rather than another
+   edit to restoreLive - the function that has broken more often than any other
+   part of this game.
+
+   A kind this build does not recognise is carried through untouched instead of
+   being dropped, so a plaza saved by a newer build opens here without losing
+   the entities that build knew about. */
+const LIVE_EXT={};
+function liveEntity(kind,ser,des){LIVE_EXT[kind]={ser,des}}
+let liveExtKept={};
+function extState(){
+  const out=Object.assign({},liveExtKept);
+  for(const k in LIVE_EXT){try{out[k]=LIVE_EXT[k].ser()}catch(e){delete out[k]}}
+  return out;
+}
+function extRestore(ext){
+  liveExtKept={};
+  if(!ext||typeof ext!=='object'||Array.isArray(ext))return;
+  for(const k in ext){
+    if(LIVE_EXT[k]){try{LIVE_EXT[k].des(ext[k])}catch(e){}}
+    else liveExtKept[k]=ext[k];     /* someone else's entity; keep it as it came */
+  }
+}
 function serCust(c){const o={};
   for(const k in c){if(k==='sp'||k==='path')continue;const v=c[k];
     if(v===null||typeof v!=='object')o[k]=v}
@@ -24,7 +49,8 @@ function liveState(){
     washers:washers.map(w=>({q:w.q.slice(),inq:w.inq.slice(),t:w.t,run:w.run,idle:w.idle})),
     piles:Object.fromEntries(Object.keys(piles).map(k=>[k,piles[k].slice()])),
     shops:shops.map(sp=>({t:sp.t,o:sp.o,q:sp.q.map(serCust),
-      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))}))}}
+      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))})),
+    ext:extState()}}
 function restoreLive(L){
   if(!L||L.v!==LIVE_V)return false;
   try{
@@ -76,6 +102,7 @@ function restoreLive(L){
           d.c=c}
         else d.c=null;
         d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
+    extRestore(L.ext);
     topUpClosed();   /* last, once every towel in the save is back where it was */
     repairLaundry(); /* old builds could lose orders carried by staff */
     return true
@@ -160,3 +187,10 @@ function buildUpg(){
 const secOn=s=>{if(s==='you')return true;if(s==='staff')return staff.length>0;
   if(s==='water')return true;const sp=shops.find(x=>x.t===s);return sp&&sp.n>0};
 
+/* Fuel & Go's deliveries. Registered now, with nothing yet creating one, so the
+   save path for them is built and tested before the chapter depends on it. */
+liveEntity('tankers',
+  ()=>tankers.map(t=>({x:t.x,y:t.y,st:t.st,t:t.t,load:t.load,to:t.to})),
+  v=>{tankers=(Array.isArray(v)?v:[]).filter(t=>t&&typeof t==='object').map(t=>({
+    x:+t.x||0,y:+t.y||0,st:typeof t.st==='string'?t.st:'idle',
+    t:+t.t||0,load:Math.max(0,+t.load||0),to:typeof t.to==='string'?t.to:null}))});

@@ -139,10 +139,11 @@ function applyLang(){sceneDirty=true;document.documentElement.lang=S.lang;$('wra
 function setLang(l){S.lang=l;applyLang();save()}
 
 function start(data){
-  const sv=(data&&data.pl)?data:loadLocal();
-  if(sv&&sv.pl){S.cur=Math.min(sv.cur||0,PLAZAS.length-1);S.maxP=sv.maxP||0;S.snd=sv.snd!==false;S.mus=sv.mus!==false;S.last=sv.last||0;S.offAt=+sv.offAt||0;S.offUsed=Math.max(0,+sv.offUsed||0);S.seen=sv.seen||{};S.zoom=Math.max(.65,Math.min(1.45,Number(sv.zoom)||1));S.guide=sv.guide!==false;S.map=sv.map!==false;S.outfit=Math.max(0,Math.min(3,sv.outfit|0));S.decor=Math.max(0,Math.min(2,sv.decor|0));
-    S.pl=PLAZAS.map((_,i)=>Object.assign(newPS(),sv.pl[i]||{}));if(sv.lang&&T[sv.lang])S.lang=sv.lang}
-  else{const nl=(navigator.language||'en').slice(0,2).toLowerCase();if(T[nl])S.lang=nl}
+  /* A live reload hands its own state across; anything else comes off disk and
+     through the migration chain first. Both end up in the same shape. */
+  const handed=(data&&(data.pl||data.chapters))?migrate(data):null;
+  const sv=handed||loadLocal();
+  if(!readSave(sv)){const nl=(navigator.language||'en').slice(0,2).toLowerCase();if(T[nl])S.lang=nl}
   fillLang($('langSel'));fillLang($('langSel2'));
   enterPlaza(S.cur);resize();applyLang();const earned=awardOffline();if(earned>0){$('offlineNote').textContent=tr('offNote',fmt(earned));$('offlineNote').hidden=false}updHud();requestAnimationFrame(frame)}
 function go(){if(S.started)return;S.started=true;$('start').hidden=true;audioOn();last=performance.now();save()}

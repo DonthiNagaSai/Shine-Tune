@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -740,4 +740,192 @@ t.enterPlaza(0);
  assert.deepEqual(onDisk,listed,'src/game holds '+onDisk.join(', ')+' but the build loads '+listed.join(', '));
  for(const n of MODULES)assert(fs.readFileSync(path.join(dir,n+'.js'),'utf8').length,n+'.js is empty');
  console.log('PASS: all '+MODULES.length+' modules on disk are in the build, in order -',MODULES.join(' '));
+}
+
+/* ---- save migration and restoration ----
+   These boot a whole fresh game with a seeded localStorage, so each one runs
+   the real path a player's device runs - loadLocal, migrate, readSave, start -
+   instead of a copy of it that can drift. They share nothing with each other
+   or with the tests above. */
+function bootWith(raw){
+  const grad={addColorStop(){}};
+  const canvas=new Proxy({fillText(){},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}},{get(t,k){return t[k]??(()=>{})}});
+  const els={};const el=id=>({_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return canvas},getBoundingClientRect(){return{width:430,height:850,left:0,top:0}},width:160,height:96,addEventListener(){},setAttribute(){},appendChild(n){this.children.push(n)},append(...n){n.forEach(x=>this.appendChild(x))},hidden:false});
+  const doc={getElementById(id){return els[id]??=el(id)},createElement:el,createTextNode:s=>s,body:el('body'),documentElement:el('html'),addEventListener(){}};
+  for(const id of ['outfitSel','decorSel'])for(let i=0;i<4;i++)doc.getElementById(id).appendChild(el('option'));
+  const store=raw===null?{}:{'shine-tune-v1':raw};
+  const ctx={console:{log(){},warn(){},error(){}},document:doc,window:null,
+    localStorage:{getItem:k=>(k in store?store[k]:null),setItem:(k,v)=>{store[k]=v}},
+    navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},
+    matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};
+  ctx.window=ctx;vm.runInNewContext(testCode,ctx);
+  return {t:ctx.test,store};
+}
+/* A save as 1.6 actually wrote them: no version field, progress at the top. */
+const v16={cur:2,maxP:3,lang:'te',snd:false,mus:true,zoom:1.2,guide:false,map:true,
+  outfit:2,decor:1,tut:true,seen:{h_serve:1,h_hamper:1},
+  /* two hours into today's offline budget, an hour since the game was closed:
+     recent enough that reopening must not hand out a fresh four hours */
+  last:Date.now()-3600e3,offAt:Date.now()-7200e3,offUsed:7200,
+  pl:[{coins:91234,b:{oC:1,cash:1,w1:1},u:{tank:2,pump:3},served:410,mood:88,tips:1200},
+      {coins:550000,b:{oF:1,oC:1},u:{tank:1},served:120},
+      {coins:4100000,b:{oD:1},u:{},served:44},
+      {coins:7,b:{},u:{},served:0},{coins:0,b:{},u:{}},{coins:0,b:{},u:{}}]};
+
+{
+ const {t,store}=bootWith(JSON.stringify(v16));
+ assert.equal(t.S.chap,'shine','a 1.6 save lands in the first chapter');
+ assert.equal(t.S.cur,2,'the plaza being played survives');
+ assert.equal(t.S.maxP,3,'the furthest plaza reached survives');
+ assert.equal(t.S.pl[0].coins,91234,'plaza 1 coins survive');
+ assert.equal(t.S.pl[2].coins,4100000,'plaza 3 coins survive');
+ assert.equal(t.S.pl[0].u.pump,3,'upgrades survive');
+ assert.equal(t.S.pl[0].b.w1,1,'things bought survive');
+ assert.equal(t.S.pl[0].served,410,'customers served survives');
+ assert.equal(t.S.lang,'te','language survives');
+ assert.equal(t.S.snd,false,'sound off survives');
+ assert.equal(t.S.zoom,1.2,'zoom survives');
+ assert.equal(t.S.outfit,2,'outfit survives');assert.equal(t.S.tut,true,'tutorial flag survives');
+ assert.equal(t.S.seen.h_serve,1,'hints already seen survive');
+ /* offline accounting is the player's, not a chapter's, and has to come
+    through unchanged or a reopened game pays out a second time */
+ assert.equal(t.S.offAt,v16.offAt,'the offline window is the one the save was in, not a new one');
+ assert(t.S.offUsed>=7200,'offline credit already spent is still spent, not reset ('+t.S.offUsed+')');
+ assert(t.S.offUsed<=4*3600,'and the day is still capped at four hours');
+ const out=t.saveData();
+ assert.equal(out.v,t.SAVE_V,'it is written back in the new format');
+ assert.equal(out.chapters.shine.pl[2].coins,4100000,'and the money is under its chapter');
+ assert.equal(out.cur,undefined,'with nothing left loose at the top level');
+ console.log('PASS: a 1.6 save migrates with every field of progress intact');
+}
+{
+ /* the same save round-trips through the new format without drifting */
+ const a=bootWith(JSON.stringify(v16));
+ const once=a.t.saveData();
+ const b=bootWith(JSON.stringify(once));
+ assert.equal(b.t.S.pl[0].coins,91234,'coins survive a second trip');
+ assert.equal(b.t.S.cur,2);assert.equal(b.t.S.maxP,3);
+ assert(b.t.S.offUsed>=7200,'and the offline budget is not reset by a reload');
+ const twice=b.t.saveData();
+ /* the two saves come from different VM contexts, so compare by value: a
+    strict deep-equal would fail on the Array prototype alone */
+ assert.equal(JSON.stringify(twice.chapters.shine.pl.map(p=>p.coins)),
+              JSON.stringify(once.chapters.shine.pl.map(p=>p.coins)),
+   'a v2 save reloads to the same money it was written with');
+ console.log('PASS: a v2 save round-trips unchanged');
+}
+{
+ /* a chapter this build has never heard of must not be thrown away */
+ const withFuture=Object.assign({},v16,{v:2,chap:'shine',
+   chapters:{shine:{cur:1,maxP:1,pl:v16.pl},race:{cur:3,maxP:4,pl:[{coins:999}],trophies:7}}});
+ delete withFuture.cur;delete withFuture.pl;
+ const {t}=bootWith(JSON.stringify(withFuture));
+ assert.equal(t.S.cur,1,'the open chapter loads');
+ const out=t.saveData();
+ assert.equal(out.chapters.race.trophies,7,'a chapter left closed is written back untouched');
+ assert.equal(out.chapters.race.pl[0].coins,999,'including its money');
+ console.log("PASS: another chapter's progress survives a session that never opens it");
+}
+{
+ /* every one of these would have thrown or silently corrupted a plaza before */
+ const junk=[
+   null,'[]','"hello"','{"pl":null}','{"pl":"nope"}','{"v":"abc"}','{"v":99}',
+   '{"v":2,"chapters":null}','{"v":2,"chapters":{"shine":null}}',
+   '{"v":2,"chap":"nosuchchapter","chapters":{}}',
+   '{"v":2,"chapters":{"shine":{"cur":-5,"maxP":9e9,"pl":[null,3,"x"]}}}',
+   '{"cur":{},"maxP":[],"pl":[{"coins":"lots","u":"none","b":7}],"zoom":"big","offUsed":-40}',
+   '{"cur":1.7,"pl":[{"coins":null}],"seen":"no","outfit":99,"last":"never"}',
+   'not json at all','{"unclosed":'
+ ];
+ for(const raw of junk){
+   const {t,store}=bootWith(raw);
+   assert(t.S.pl.length,'a plaza list always exists for '+String(raw).slice(0,28));
+   assert(Number.isFinite(t.S.cur)&&t.S.cur>=0,'cur is sane for '+String(raw).slice(0,28));
+   assert(Number.isFinite(t.S.pl[0].coins),'coins are a number for '+String(raw).slice(0,28));
+   assert(t.S.zoom>=.65&&t.S.zoom<=1.45,'zoom stays in range');
+   assert(t.S.offUsed>=0,'offline credit is never negative');
+   assert.doesNotThrow(()=>t.saveData(),'it can still be saved');
+ }
+ /* a save we could not read is copied aside, not quietly written over */
+ const {store}=bootWith('{"unclosed":');
+ assert.equal(store['shine-tune-unreadable'],'{"unclosed":','an unreadable save is kept for recovery');
+ console.log('PASS: '+junk.length+' damaged saves load safely, and an unreadable one is kept aside');
+}
+{
+ /* the entity registry Chapter 2's tankers will use */
+ const {t}=bootWith(JSON.stringify(v16));
+ const ps=t.getPS();
+ for(const k of ['oC','oP','cash','w1'])ps.b[k]=1;
+ t.enterPlaza(0);t.recalc();
+ t.setTankers([{x:4,y:9,st:'driving',t:2.5,load:40,to:'rackC'},
+               {x:12,y:3,st:'unloading',t:.5,load:0,to:null}]);
+ const live=t.liveState();
+ assert.equal(live.ext.tankers.length,2,'tankers are written into the live plaza');
+ t.setTankers([]);
+ assert.equal(t.restoreLive(live),true,'and the plaza restores');
+ const back=t.getTankers();
+ assert.equal(back.length,2,'both tankers come back');
+ assert.equal(back[0].st,'driving');assert.equal(back[0].load,40);assert.equal(back[0].to,'rackC');
+ assert.equal(back[1].st,'unloading');
+ /* a kind written by a build that knows more than this one */
+ const future=JSON.parse(JSON.stringify(live));
+ future.ext.showroomCars=[{id:'c1',model:'coupe',bought:40000}];
+ future.ext.tankers=[{x:1,y:1,st:'idle',t:0,load:5,to:null}];
+ assert.equal(t.restoreLive(future),true);
+ assert.equal(t.getTankers().length,1,'the kind we know is restored');
+ const kept=t.liveState();
+ assert.equal(kept.ext.showroomCars[0].bought,40000,'the kind we do not know is carried through');
+ /* junk in the entity slot must not take the plaza down with it */
+ for(const bad of [null,'x',{tankers:'no'},{tankers:[null,5,{x:'a'}]}]){
+   const probe=JSON.parse(JSON.stringify(live));probe.ext=bad;
+   assert.equal(t.restoreLive(probe),true,'a damaged entity slot still restores the plaza');
+   assert(Array.isArray(t.getTankers()),'and leaves a usable tanker list');
+ }
+ console.log('PASS: new entities save and restore, and an unknown one is carried through');
+}
+
+/* ---- real saves from the builds that shipped ----
+   Not hand-written fixtures: each was produced by booting the actual 1.5 and
+   1.6 source out of git, playing three plazas, and keeping what saveData()
+   wrote. If a migration ever drops something a player earned, this is what
+   notices. */
+for(const [label,file] of [['1.5','save-1.5.json'],['1.6','save-1.6.json']]){
+  const raw=fs.readFileSync(path.join(__dirname,'fixtures',file),'utf8');
+  const old=JSON.parse(raw);
+  const {t}=bootWith(raw);
+  assert.equal(t.S.chap,'shine');
+  assert.equal(t.S.cur,old.cur,label+': the plaza being played survives');
+  assert.equal(t.S.maxP,old.maxP,label+': the furthest plaza survives');
+  for(let i=0;i<old.pl.length;i++){
+    const was=old.pl[i],now=t.S.pl[i];
+    assert.equal(now.coins,was.coins,label+': plaza '+(i+1)+' coins');
+    assert.equal(now.served,was.served,label+': plaza '+(i+1)+' customers served');
+    assert.equal(JSON.stringify(now.b),JSON.stringify(was.b),label+': plaza '+(i+1)+' things bought');
+    assert.equal(JSON.stringify(now.u),JSON.stringify(was.u),label+': plaza '+(i+1)+' upgrades');
+    assert.equal(JSON.stringify(now.cashBank),JSON.stringify(was.cashBank),label+': plaza '+(i+1)+' till');
+    /* objectives and achievements are not declared in newPS, so they are
+       exactly the fields a rebuild would have thrown away */
+    for(const k of ['seqN','obj','objDay','ach'])
+      if(k in was)assert.equal(JSON.stringify(now[k]),JSON.stringify(was[k]),label+': plaza '+(i+1)+' '+k);
+    if(was.live)assert(now.live,label+': plaza '+(i+1)+' keeps its live plaza');
+  }
+  assert.equal(t.S.lang,old.lang,label+': language');
+  assert.equal(t.S.snd,old.snd,label+': sound');assert.equal(t.S.zoom,old.zoom,label+': zoom');
+  assert.equal(t.S.outfit,old.outfit,label+': outfit');assert.equal(t.S.tut,old.tut,label+': tutorial');
+  assert.equal(JSON.stringify(t.S.seen),JSON.stringify(old.seen),label+': hints seen');
+  /* 1.5 has no offline budget at all; it must default, not become NaN */
+  assert(Number.isFinite(t.S.offAt)&&t.S.offAt>=0,label+': offline window is a number');
+  assert(Number.isFinite(t.S.offUsed)&&t.S.offUsed>=0&&t.S.offUsed<=4*3600,label+': offline credit is in range');
+  /* the plaza the player had open must actually come back, not merely survive
+     as a field: boot opened it, so its shops and hired hands should be here */
+  const liveWas=old.pl[old.cur]&&old.pl[old.cur].live;
+  if(liveWas){
+    assert.equal(t.getShops().length,liveWas.shops.length,label+': the open plaza restored its shops');
+    assert.equal(t.getStaff().length,liveWas.staff.length,label+': and the hands that were hired');
+    assert.equal(t.getWashers().length,liveWas.washers.length,label+': and its washers');
+  }
+  const out=t.saveData();
+  assert.equal(out.v,t.SAVE_V,label+': saves in the new format');
+  assert.equal(out.chapters.shine.pl[0].coins,old.pl[0].coins,label+': and keeps the money there');
+  console.log('PASS: a real '+label+' save migrates with every plaza, objective and setting intact');
 }
