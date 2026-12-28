@@ -5,7 +5,7 @@ name: Build Android APK and App Bundle
 
 on:
   push:
-    branches: [main, sai]
+    branches: [main, sai, chapter-2]
     paths:
       - 'index.html'
       - 'privacy.html'
