@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build index.html.
 
-Concatenates src/shell.html (markup + CSS) and src/body.html (game logic),
+Concatenates src/shell.html (markup + CSS) and the game modules under
+src/game/ (game logic, joined in MODULES order),
 inlines the Baloo 2 font subsets as base64 so the game works offline, and
 wraps the result in a standalone HTML document.
 
@@ -18,6 +19,33 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 FONT = SRC / "font" / "package"
 SUBSETS = ("latin", "latin-ext", "devanagari")
+
+# The game's source, in the order it is concatenated. They run inside one
+# shared scope - the IIFE opened in shell.html - so order is load order:
+# anything a module reads at the top level must already be defined above it.
+GAME = SRC / "game"
+MODULES = (
+    "lang",      # LANGS, T, tr
+    "world",     # K, SHOPS, PLAZAS and the rest of the static tables
+    "state",     # S, PS and the mutable world arrays
+    "water",     # sharing the tank between washers and shops
+    "plaza",     # enterPlaza: building a plaza from its PLAZAS row
+    "live",      # liveState / restoreLive, recalc, the sequence and upgrades
+    "save",      # localStorage, offline earnings
+    "sound",
+    "helpers",   # toast, fly, burst and friends
+    "goals",     # daily objectives and achievements
+    "update",    # the per-frame simulation
+    "staff",
+    "hints",
+    "draw",
+    "shell",     # DOM wiring, input, the frame loop, boot
+)
+
+
+def game_source() -> str:
+    """Return the game modules concatenated in MODULES order."""
+    return "".join((GAME / f"{name}.js").read_text() for name in MODULES)
 
 
 def font_faces() -> str:
@@ -61,7 +89,7 @@ img{max-width:100%}
 
 def main() -> None:
     shell = (SRC / "shell.html").read_text()
-    body = (SRC / "body.html").read_text()
+    body = game_source()
 
     cut = shell.index("</style>") + len("</style>")
     head, markup = shell[:cut], shell[cut:]

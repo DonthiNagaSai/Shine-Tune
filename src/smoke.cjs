@@ -1,6 +1,13 @@
 /* Run: node src/smoke.cjs. Uses a lightweight DOM/Canvas stub, no browser dependencies. */
 const fs=require('fs'), vm=require('vm'),assert=require('node:assert/strict'),path=require('node:path');
-const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8'),body=fs.readFileSync(path.join(__dirname,'body.html'),'utf8');
+/* The game is split across src/game/*.js, concatenated in the order build.py
+   lists. Read that order from build.py rather than repeating it here, so a
+   module added to the build cannot be silently missed by the tests. */
+const shell=fs.readFileSync(path.join(__dirname,'shell.html'),'utf8');
+const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^MODULES = \(([\s\S]*?)^\)/m)||[])[1]
+  .split('\n').map(l=>(l.match(/^\s*"([a-z]+)"/)||[])[1]).filter(Boolean);
+if(!MODULES.length)throw new Error('could not read MODULES from build.py');
+const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
 const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
@@ -719,4 +726,18 @@ t.enterPlaza(0);
  const d2=t.awardOffline(now+48*H);
  assert(d2>0&&Math.abs(d2-d1)<=2,'the next day starts a fresh budget');
  console.log('PASS: a day away pays for a day, not for each visit -',once,'however often it is opened');
+}
+
+/* ---- every module on disk is in the build ----
+   The game is now several files joined in a fixed order. A new module that is
+   written but never added to MODULES would simply not exist in the game, and
+   nothing else here would notice: the tests read the same list the build does,
+   so both would skip it together. */
+{
+ const dir=path.join(__dirname,'game');
+ const onDisk=fs.readdirSync(dir).filter(f=>f.endsWith('.js')).map(f=>f.slice(0,-3)).sort();
+ const listed=MODULES.slice().sort();
+ assert.deepEqual(onDisk,listed,'src/game holds '+onDisk.join(', ')+' but the build loads '+listed.join(', '));
+ for(const n of MODULES)assert(fs.readFileSync(path.join(dir,n+'.js'),'utf8').length,n+'.js is empty');
+ console.log('PASS: all '+MODULES.length+' modules on disk are in the build, in order -',MODULES.join(' '));
 }
