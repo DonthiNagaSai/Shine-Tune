@@ -55,19 +55,28 @@ jobs:
       # The debug APK is for testing, so it carries the chapter unlock. The
       # release bundle is built afterwards from a freshly built production
       # page, so the flag cannot ride along into anything that reaches Play.
+      # The font package is not committed, so the page cannot be rebuilt here.
+      # The flag is a literal in the built page, so the debug APK flips it in
+      # place and the release bundle is built from the committed page restored
+      # out of git - it can carry the flag only if the commit itself does, and
+      # a test in the suite fails if it ever does.
       - name: Build the debug APK with chapters unlocked
         run: |
-          python3 src/build.py --dev
+          sed -i 's|const DEV_UNLOCK=false;|const DEV_UNLOCK=true;|' index.html
+          grep -q 'DEV_UNLOCK=true' index.html
           ( cd app && npm run sync )
           grep -q 'DEV_UNLOCK=true' app/www/index.html
           ( cd app/android && ./gradlew --no-daemon assembleDebug )
 
-      - name: Build the unsigned release bundle from a production page
+      - name: Build the unsigned release bundle from the committed page
         run: |
-          python3 src/build.py
+          git checkout -- index.html
+          grep -q 'DEV_UNLOCK=false' index.html
           ( cd app && npm run sync )
           grep -q 'DEV_UNLOCK=false' app/www/index.html
-          ! grep -q 'DEV_UNLOCK=true' app/www/index.html
+          if grep -q 'DEV_UNLOCK=true' app/www/index.html; then
+            echo "the tester unlock reached a release bundle"; exit 1
+          fi
           ( cd app/android && ./gradlew --no-daemon bundleRelease )
 
       - name: Name the artifacts
