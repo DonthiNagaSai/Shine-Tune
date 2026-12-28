@@ -120,6 +120,7 @@ function shopN(sp){if(sp.t==='L')return 1+[1,2,3,4,5].filter(k=>has('w'+k)).leng
 const depotLive=s=>shops.some(sp=>sp.n&&SHOPS[sp.t].in===s);
 const SRN=()=>Math.min(6,2+depots.length),TRN=()=>Math.min(5,2+shops.filter(x=>SHOPS[x.t].bin).length);
 function recalc(){
+  syncStores();   /* a tank bought a moment ago is bigger now, not next visit */
   for(const sp of shops)sp.n=shopN(sp);
   /* pickup / dropoff points */
   PD={};
@@ -145,6 +146,11 @@ function recalc(){
   for(let n=1;n<=3;n++)if(has('lr'+n))want.push(['lr'+n,'lr',4.0+1.6*(n-1),13.0]);
   for(let n=1;n<=TRN();n++)if(has('tr'+n))want.push(['tr'+n,'tr',8.8+1.35*(n-1),13.0]);
   for(let n=1;n<=SRN();n++)if(has('sr'+n))want.push(['sr'+n,'sr',lau?15.6+1.35*(n-1):2.0+1.8*(n-1),lau?13.0:20.2]);
+  /* The hand who meets the lorries. Hired like any other, so he should stand
+     on the forecourt like any other: without this the player paid for someone
+     they never saw, and the deliveries unloaded themselves. He has no errands
+     to run, so he waits by the hose, which is where the job is. */
+  if(has('fr1')&&isFuelPlaza())want.push(['fr1','fr',HOSE[0],HOSE[1]]);
   if(SIM)want.push(['ghost','all',player.x,player.y]);
   for(const w of want)if(!staff.some(s=>s.id===w[0]))
     staff.push({id:w[0],type:w[1],x:w[2],y:w[3],hx:w[2],hy:w[3],col:STAFFCOL[w[1]]||'#ff6f59',stack:[],st:'idle',wait:rnd(0,.4),skin:pick(SKIN),wt:0,dropT:0,stuck:0,job:null});

@@ -29,9 +29,15 @@ function advice(){
      up outside and both bays sat jammed with a car that could never be washed.
      A blocked shop earns nothing, so it is always the more useful thing to say. */
   if(waterWarn)return A('h_water',TANK[0],TANK[1]);
+  /* A pump is out of fuel, not out of stock: point at the hose if a lorry is
+     standing there, and otherwise say one is coming. */
+  if(stockWarn&&SHOPS[stockWarn.t].fu){
+    const tk=tankers.find(x=>x.st==='wait');
+    return tk?A('f_hose',HOSE[0],HOSE[1]):A('f_dry')}
   if(stockWarn){const d=supplySrc(SHOPS[stockWarn.t].in);return d?A('h_stock',d.x,d.y):A('h_stock')}
   if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
   if(tank.dryT>0)return A('h_water');
+  if(isFuelPlaza()&&fuelFrac()<.3&&tankers.some(x=>x.st==='wait'))return A('f_hose',HOSE[0],HOSE[1]);
   if(lau&&lau.q[0]?.arr&&lau.q[0].waited>30){
     if(!has('cash')&&piles.counter.includes('cleanBag'))return A('h_serve',LSERVE[0],LSERVE[1]);
     for(let i=0;i<lau.n;i++)if(count('wout'+i,['cleanBag']))return A('h_ready',LWX(i),9.1);
@@ -60,7 +66,11 @@ function drawMini(){
   mc.fillStyle='#fff';mc.strokeStyle='#182a26';mc.lineWidth=1.5;mc.beginPath();mc.arc(x(player.x),y(player.y),3.5,0,6.283);mc.fill();mc.stroke();
 }
 function updHud(){
-  const f=tank.w/tankCap();$('wbar').style.width=Math.round(f*100)+'%';$('water').classList.toggle('low',f<.15);
+  /* A forecourt has no water worth watching, so the same bar shows what it
+     does run on: the fullest of the tanks under the ground. */
+  const onFuel=isFuelPlaza(),f=onFuel?fuelFrac():tank.w/tankCap();
+  $('wbar').style.width=Math.round(f*100)+'%';
+  $('water').classList.toggle('low',f<.15);$('water').classList.toggle('fuel',onFuel);
   $('upDot').hidden=![...UPG,...crewUpgrades()].some(u=>(u.sec==='crew'||secOn(u.sec))&&lvl(u.id)<u.n&&PS.coins>=upCost(u));
   const t=Math.floor((PS.time%180)/180*24*60+8*60)%(24*60),hours=Math.floor(t/60),mins=t%60;
   $('dayTime').textContent=tr('day',dayIndex()+1)+' · '+String(hours).padStart(2,'0')+':'+String(mins).padStart(2,'0');

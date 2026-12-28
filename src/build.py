@@ -14,6 +14,7 @@ The font package is not committed. Fetch it once with:
 import base64
 import pathlib
 import re
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -89,9 +90,17 @@ img{max-width:100%}
 </style>"""
 
 
+DEV_MARK = "const DEV_UNLOCK=false;/*DEVFLAG*/"
+
+
 def main() -> None:
+    dev = "--dev" in sys.argv
     shell = (SRC / "shell.html").read_text()
     body = game_source()
+    if dev:
+        if DEV_MARK not in body:
+            raise SystemExit("--dev asked for but the flag is not where it should be")
+        body = body.replace(DEV_MARK, "const DEV_UNLOCK=true;/*DEVFLAG*/")
 
     cut = shell.index("</style>") + len("</style>")
     head, markup = shell[:cut], shell[cut:]
@@ -112,7 +121,8 @@ def main() -> None:
     )
     out = ROOT / "index.html"
     out.write_text(doc)
-    print(f"wrote {out.relative_to(ROOT)} ({len(doc) // 1024} KB)")
+    print(f"wrote {out.relative_to(ROOT)} ({len(doc) // 1024} KB)"
+          + ("  *** DEVELOPMENT BUILD: every chapter unlocked ***" if dev else ""))
 
 
 if __name__ == "__main__":

@@ -20,6 +20,11 @@ const CHAPTERS=[
   {id:'race',    plazas:()=>[], soon:true},
   {id:'rent',    plazas:()=>[], soon:true}
 ];
+/* Testing only. The source says false and build.py only writes true when it is
+   asked for one, so the flag cannot reach a release build by being forgotten:
+   it has to be switched on deliberately, and a test fails if the committed
+   page ever carries it. */
+const DEV_UNLOCK=false;/*DEVFLAG*/
 const CH0='shine';
 const CHAP=Object.fromEntries(CHAPTERS.map(c=>[c.id,c]));
 const isChapter=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(CHAP,id);
@@ -45,6 +50,7 @@ function chapterOpen(id){
   if(!isChapter(id))return false;
   if(!chapterPlazas(id).length)return false;
   if(id===CH0)return true;
+  if(DEV_UNLOCK)return true;   /* a tester opens any built chapter at once */
   return chapterDone(CH0);
 }
 function stashChapter(){

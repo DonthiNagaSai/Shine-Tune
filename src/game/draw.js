@@ -351,7 +351,7 @@ function draw(dt=.033){
       box(tk.x-.55,tk.y-.72+wob,2.0,.1,.5,.45,'#b98a2e');   /* the side stripe */
       for(const o of [-.95,.0,.95])box(tk.x+o,tk.y+.68+wob,.4,.26,.34,0,'#3d4350');
       if(tk.st==='wait'&&tk.load>0){
-        const f=tk.load/TANKER_LOAD;
+        const f=tk.load/Math.max(1,tankerLoad());
         box(tk.x-.55,tk.y+1.0+wob,1.9*Math.max(.05,f),.16,.1,1.45,'#f5d98a');
       }
     });

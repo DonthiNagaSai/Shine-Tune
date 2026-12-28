@@ -11,10 +11,21 @@
 /* Underground storage, per fuel kind, for the plaza now open. */
 let stores={},tankerT=0,tankerSeen=0;
 const STORE_BASE={petrol:260,diesel:220};
-const storeCap=k=>Math.round((STORE_BASE[k]||260)*(1+.8*lvl('store')));
+const storeCapAt=(k,l)=>Math.round((STORE_BASE[k]||260)*(1+.8*l));
+const storeCap=k=>storeCapAt(k,lvl('store'));
+const unloadRateAt=l=>22*(1+.35*l);
+/* the fullest-to-emptiest of the tanks, for the bar at the top of the screen */
+const fuelFrac=()=>{let f=1;for(const k in stores)if(stores[k].cap)f=Math.min(f,stores[k].w/stores[k].cap);return f};
 /* Litres a second onto the forecourt with one person on the hose. */
-const unloadRate=()=>22*(1+.35*lvl('flow'));
-const TANKER_LOAD=210,TANKER_GAP=26,TANKER_LOW=.6;
+const unloadRate=()=>unloadRateAt(lvl('flow'));
+const TANKER_GAP=26,TANKER_LOW=.6;
+/* A lorry brings most of a tankful, so a bigger tank means a bigger delivery
+   and not simply a longer wait for the same 210 litres. Without this the gap
+   between deliveries stayed around two and a half minutes however much was
+   bought: every new pump burned fuel as fast as the new tank could hold it,
+   and the forecourt never stopped being interrupted. */
+const tankerLoad=()=>{let cap=0;for(const k in stores)cap=Math.max(cap,stores[k].cap);
+  return Math.round(Math.max(120,cap*.82))};
 const TANKER_IN=[-5.5,5.4],TANKER_BAY=[1.4,5.4],TANKER_OUT=[44,5.4],TANKER_SPEED=5.2;
 /* Where somebody stands to work the hose. Beside the parked tanker, clear of
    the pump lane so the two jobs do not fight over the same square. */
@@ -43,8 +54,12 @@ function buildStores(){
      first thing a player does is serve a car rather than wait for a lorry */
   for(const k in stores)stores[k].w=stores[k].cap;
 }
-/* An upgrade to the tanks has to reach the tanks that are already there. */
-function restoreStores(){for(const k in stores)stores[k].cap=storeCap(k)}
+/* An upgrade to the tanks has to reach the tanks that are already there. Called
+   from recalc, so buying one takes effect where the player is standing rather
+   than the next time the plaza is opened. */
+function syncStores(){if(!fuelPlaza)return;
+  for(const k in stores){stores[k].cap=storeCap(k);stores[k].w=Math.min(stores[k].w,stores[k].cap)}}
+const restoreStores=syncStores;
 
 const lowestStore=()=>{let id=null,worst=2;
   for(const k in stores){const r=stores[k].cap?stores[k].w/stores[k].cap:1;if(r<worst){worst=r;id=k}}
@@ -57,7 +72,7 @@ function fuelTick(dt){
   /* A lorry is sent for when the tanks run down, not on a clock, so a plaza
      that is barely selling is not buried in deliveries it cannot use. */
   if(!tankers.length&&storeLow()&&tankerT>TANKER_GAP){
-    tankerT=0;tankers.push({x:TANKER_IN[0],y:TANKER_IN[1],st:'in',t:0,load:TANKER_LOAD,to:lowestStore()});
+    tankerT=0;tankers.push({x:TANKER_IN[0],y:TANKER_IN[1],st:'in',t:0,load:tankerLoad(),to:lowestStore()});
   }
   for(let i=tankers.length-1;i>=0;i--){
     const tk=tankers[i];
@@ -82,6 +97,28 @@ function fuelTick(dt){
       if(tk.x>TANKER_OUT[0])tankers.splice(i,1);
     }
   }
+}
+
+/* What a forecourt sells while the game is shut comes out of the ground. Without
+   this a plaza earned from the same tankful every morning for ever, which is
+   the one way time away could be farmed.
+   With the hand hired the lorries keep arriving and the tanks hold their level;
+   that is what the hire is for, and what the rate in autonomousRate assumes. */
+function offlineFuelUse(sec){
+  if(!fuelPlaza||!(sec>0)||has('fr1'))return 0;
+  let used=0;
+  for(const sp of shops){
+    const S0=SHOPS[sp.t];if(!sp.n||!S0.fu)continue;
+    const st=storeOf(sp);if(!st)continue;
+    let stations=0;
+    for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations+=1+.15*lvl('crewWork-h'+sp.t+k);
+    if(!stations)continue;
+    /* what the pumps could have put through, never more than is down there */
+    const could=stations/svcTime(sp)*sec*fuelNeed(sp);
+    const take=Math.min(st.w,could);
+    st.w-=take;used+=take;
+  }
+  return used;
 }
 
 /* ---- the chapter's plazas ----

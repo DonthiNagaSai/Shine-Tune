@@ -57,6 +57,8 @@ function upgradeDetail(u,l){if(l>=u.n)return tr('max');if(u.detail)return u.deta
   if(u.id==='scarry')return pair(sCap(),sCap()+1);
   if(u.id==='sspeed')return pair(sSpeed().toFixed(1),(sSpeed()+.5).toFixed(1));
   if(u.id==='tank')return pair(tankCap(),tankCap()+15);
+  if(u.id==='store'){const k=Object.keys(stores)[0]||'petrol';return pair(storeCapAt(k,l),storeCapAt(k,l+1),' L')}
+  if(u.id==='flow')return pair(unloadRateAt(l).toFixed(0),unloadRateAt(l+1).toFixed(0),' L/s');
   if(u.id==='pump')return pair(pumpRate().toFixed(1),(pumpRate()+.7).toFixed(1),'/s');
   if(u.id==='Lload')return pair(loadCap(),loadCap()+1);
   if(u.id==='Lwspeed')return pair(washTime().toFixed(1),(washTime()*.8).toFixed(1),'s');

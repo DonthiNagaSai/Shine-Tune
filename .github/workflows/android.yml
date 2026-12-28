@@ -52,9 +52,23 @@ jobs:
       - name: Run game smoke tests
         run: node src/smoke.cjs
 
-      - name: Build debug APK and unsigned release bundle
-        working-directory: app/android
-        run: ./gradlew --no-daemon assembleDebug bundleRelease
+      # The debug APK is for testing, so it carries the chapter unlock. The
+      # release bundle is built afterwards from a freshly built production
+      # page, so the flag cannot ride along into anything that reaches Play.
+      - name: Build the debug APK with chapters unlocked
+        run: |
+          python3 src/build.py --dev
+          ( cd app && npm run sync )
+          grep -q 'DEV_UNLOCK=true' app/www/index.html
+          ( cd app/android && ./gradlew --no-daemon assembleDebug )
+
+      - name: Build the unsigned release bundle from a production page
+        run: |
+          python3 src/build.py
+          ( cd app && npm run sync )
+          grep -q 'DEV_UNLOCK=false' app/www/index.html
+          ! grep -q 'DEV_UNLOCK=true' app/www/index.html
+          ( cd app/android && ./gradlew --no-daemon bundleRelease )
 
       - name: Name the artifacts
         id: name

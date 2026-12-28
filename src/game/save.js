@@ -130,7 +130,12 @@ function readSave(sv){
   S.chapters={};
   for(const id in chapters)if(id!==S.chap)S.chapters[id]=chapters[id];
   const mine=vObj(chapters[S.chap]);
+  /* The table the whole game reads to know what a plaza is. Without this the
+     save said "fuel" while every lookup still answered with Shine & Tune, so
+     reopening the forecourt built the laundry and then saved it back over the
+     forecourt's own slot. */
   const plazas=chapterPlazas(S.chap);
+  PLZ=plazas;
   S.maxP=vNum(mine.maxP,0,0,Math.max(0,plazas.length-1))|0;
   S.cur=vNum(mine.cur,0,0,Math.max(0,plazas.length-1))|0;
   const pl=vArr(mine.pl);
@@ -158,6 +163,7 @@ function awardOffline(now=Date.now()){
   if(elapsed<60)return 0;
   S.offUsed=(S.offUsed||0)+elapsed;
   const earned=Math.floor(Math.min(PS.offlineRate||0,autonomousRate())*elapsed);
+  offlineFuelUse(elapsed);   /* what was sold while the game was shut is gone */
   if(earned>0){PS.coins+=earned;setMoney(false);save()}
   return earned;
 }

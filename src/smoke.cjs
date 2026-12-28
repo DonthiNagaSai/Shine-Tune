@@ -1109,3 +1109,111 @@ function openFuel(){
  assert(ids.some(i=>i.startsWith('plz-')),'along with the plazas of the chapter that is open');
  console.log('PASS: the map lists the chapters and lets the player move between them');
 }
+
+/* ---- the three faults a playthrough found that the tests above had missed ----
+   Each is written against the behaviour a player sees, not the line that was
+   wrong, so a different mistake with the same symptom is caught too. */
+{
+ /* Closing the game inside Fuel & Go and opening it again built Shine & Tune's
+    plaza while still showing the forecourt's money, and the next save wrote
+    that plaza back over the forecourt's own slot. The save named the chapter
+    correctly; nothing pointed the game's plaza lookups at it. */
+ const g=openFuel();
+ g.getPS().coins=777;
+ const raw=JSON.stringify(g.saveData());
+ assert.equal(JSON.parse(raw).chap,'fuel','the save names the open chapter');
+ const {t:re}=bootWith(raw);
+ assert.equal(re.S.chap,'fuel','it reopens in the same chapter');
+ assert.equal(re.getPLZ().length,1,'with that chapter\'s plazas, not the laundry\'s six');
+ assert.equal(re.getShops().map(s=>s.t).join(','),'G','and its pumps on the forecourt');
+ assert.equal(re.getPS().coins,777,'and its own money');
+ assert(re.isFuelPlaza(),'it knows it is a forecourt');
+ assert(re.getStores().petrol,'with petrol under it');
+ /* and saving from the reopened game does not corrupt either chapter */
+ const again=re.saveData();
+ assert.equal(again.chapters.shine.pl.length,6,'Shine & Tune still has six plazas');
+ assert.equal(again.chapters.fuel.pl.length,1,'and the forecourt still has one');
+ assert.equal(again.chapters.shine.pl[0].coins,123456,'with the laundry money where it was');
+ console.log('PASS: reopening inside Fuel & Go loads the forecourt, not the laundry');
+}
+{
+ /* A forecourt earned from the same tankful every morning for ever, because
+    nothing took the fuel it sold out of the ground. */
+ const g=openFuel();
+ const ps=g.getPS(),st=g.getStores();
+ ps.b['hG0']=1;g.recalc();
+ st.petrol.w=90;ps.coins=0;ps.offlineRate=g.autonomousRate();
+ const day=n=>{g.S.last=Date.now()-24*3600e3;g.S.offAt=0;g.S.offUsed=0;return g.awardOffline(Date.now())};
+ const first=day();
+ assert(first>0,'a day away pays while there is fuel, got '+first);
+ assert(st.petrol.w<90,'and the fuel it sold is gone, '+Math.round(st.petrol.w)+' left');
+ let later=0;for(let i=0;i<4;i++)later+=day();
+ assert.equal(Math.round(st.petrol.w),0,'four more days empty the tank');
+ assert(later<=first,'and pay no more than the first, got '+later+' after '+first);
+ const dry=day();
+ assert.equal(dry,0,'a dry forecourt earns nothing while the game is shut');
+ console.log('PASS: time away sells the fuel in the ground, once -',first,'then',later,'then',dry);
+}
+{
+ /* Buying a bigger tank left the forecourt on the old capacity until the
+    chapter was left and re-entered. */
+ const g=openFuel();
+ const ps=g.getPS(),cap0=g.getStores().petrol.cap;
+ ps.coins=1e9;ps.u.store=1;g.recalc();
+ const now=g.getStores().petrol.cap;
+ assert(now>cap0,'the tank is bigger the moment it is bought, '+cap0+' -> '+now);
+ g.enterChapter('shine');g.enterChapter('fuel');
+ assert.equal(g.getStores().petrol.cap,now,'and stays that size across a trip away');
+ /* a tank that shrinks must not leave more fuel in it than it holds */
+ g.getStores().petrol.w=now;ps.u.store=0;g.recalc();
+ assert(g.getStores().petrol.w<=g.getStores().petrol.cap,'fuel never exceeds the tank');
+ console.log('PASS: a bigger tank is bigger straight away -',cap0,'->',now);
+}
+{
+ /* The tester unlock must never be in anything that could reach Play. */
+ const page=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert(page.includes('DEV_UNLOCK=false'),'the committed page has the unlock off');
+ assert(!page.includes('DEV_UNLOCK=true'),'and nowhere has it on');
+ const src=fs.readFileSync(path.join(__dirname,'game','chapters.js'),'utf8');
+ assert(src.includes('const DEV_UNLOCK=false;/*DEVFLAG*/'),'the source says false, so a plain build is safe');
+ console.log('PASS: the tester unlock is off in the committed page and in the source');
+}
+
+{
+ /* Time away is the player's, not the chapter's: hopping between the laundry
+    and the forecourt must not hand out a fresh four hours each time. */
+ const g=openFuel();
+ const ps=g.getPS();ps.b['hG0']=1;g.recalc();
+ g.getStores().petrol.w=g.getStores().petrol.cap;
+ ps.offlineRate=g.autonomousRate();ps.coins=0;
+ g.S.last=Date.now()-24*3600e3;g.S.offAt=0;g.S.offUsed=0;
+ const first=g.awardOffline(Date.now());
+ const usedAfterFirst=g.S.offUsed;
+ assert(usedAfterFirst>0,'the first day away spends from the budget');
+ /* now hop to the laundry and back, as often as anyone would bother */
+ for(let i=0;i<5;i++){g.enterChapter('shine');g.enterChapter('fuel')}
+ assert.equal(g.S.chap,'fuel');
+ assert(g.S.offUsed>=usedAfterFirst,'switching chapters does not refund the budget, '+g.S.offUsed);
+ assert(g.S.offUsed<=4*3600,'and never exceeds the four hours');
+ const more=g.awardOffline(Date.now());
+ assert.equal(more,0,'and pays nothing extra for the switching itself');
+ console.log('PASS: hopping between chapters neither refunds nor repeats the daily offline budget');
+}
+
+{
+ /* Hiring the pump hand put nobody on the forecourt: the deliveries unloaded
+    themselves and the player had paid 110 coins for someone invisible. */
+ const g=openFuel();
+ const ps=g.getPS();
+ assert.equal(g.getStaff().length,0,'nobody is hired to start with');
+ ps.b['fr1']=1;g.recalc();
+ const hand=g.getStaff().find(h=>h.id==='fr1');
+ assert(hand,'hiring the hand puts somebody on the forecourt');
+ assert.equal(hand.type,'fr');
+ assert(Math.abs(hand.hx-g.HOSE[0])<.01&&Math.abs(hand.hy-g.HOSE[1])<.01,'standing where the hose is');
+ /* and he has no errands, so he should not wander off looking for one */
+ for(let i=0;i<60*20;i++)g.update(.05);
+ const still=g.getStaff().find(h=>h.id==='fr1');
+ assert(still,'he is still there a minute later');
+ console.log('PASS: the hired pump hand appears on the forecourt and waits by the hose');
+}

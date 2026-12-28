@@ -48,6 +48,8 @@ body{background:var(--grass);color:var(--cream);font-family:var(--display);overf
 #water i{display:block;width:74px;height:8px;border-radius:4px;background:#5b5676;overflow:hidden}
 #water b{display:block;height:100%;width:100%;background:var(--water);border-radius:4px}
 #water.low b{background:var(--coral)}
+#water.fuel .drop,#water.fuel b{background:#e8a33d}
+#water.fuel.low .drop,#water.fuel.low b{background:var(--coral)}
 #btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 button,select{font:inherit}
 button{cursor:pointer;border:0;border-radius:12px;color:var(--ink);background:var(--gold);font-weight:800;padding:6px 13px 4px;font-size:.98rem;pointer-events:auto;line-height:1.3;position:relative}
@@ -225,7 +227,7 @@ const T={
 en:{tag:"One washer. One empty lot. Build the busiest plaza in town.",how:"Drag anywhere to walk. Walk up to things to pick them up or drop them off. Stand on a glowing spot to serve or to buy.",open:"Open the shop",back:"Back to work",upg:"Upgrades",plz:"Plazas",menu:"Menu",snd:"Sound",mus:"Music",on:"On",off:"Off",lang:"Language",restart:"Restart this plaza",restart2:"Tap again to erase this plaza",paused:"Paused",resume:"Resume",wb:"Welcome back",away:"Your plaza earned {0} coins while you were away.",collect:"Collect",
 L:"LAUNDROMAT",C:"CAR WASH",P:"PET SALON",K:"PHONE REPAIR",F:"FUEL STATION",R:"CAR REPAIR",D:"DRIVE-IN",J:"JUICE BAR",S:"SNACK BAR",H:"PET CLINIC",Y:"PET PLAYHOUSE",
 d_cleanTowel:"TOWEL STORE",d_part:"PARTS DEPOT",d_fuel:"FUEL DEPOT",d_fruit:"FRUIT CRATE",d_corn:"CORN STORE",d_med:"MEDICINE STORE",
-serve:"SERVE",work:"WORK",openX:"Open {0}",hireN:"Hire: {0}",washerN:"Washer {0}",cnt:"Counter",runL:"Laundry runner",runT:"Towel runner",runS:"Supply runner",runF:"Pump hand",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Riverside Services",chOpen:"Open",chShut:"Finish the plazas before it",f_tanker:"A tanker is in. Work the hose to fill the tanks.",f_dry:"The tanks are dry. Unload a tanker.",next:"Open next plaza",trophy:"Golden trophy",
+serve:"SERVE",work:"WORK",openX:"Open {0}",hireN:"Hire: {0}",washerN:"Washer {0}",cnt:"Counter",runL:"Laundry runner",runT:"Towel runner",runS:"Supply runner",runF:"Pump hand",f_hose:"A tanker is waiting. Work the hose.",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Riverside Services",chOpen:"Open",chShut:"Finish the plazas before it",f_tanker:"A tanker is in. Work the hose to fill the tanks.",f_dry:"The tanks are dry. Unload a tanker.",next:"Open next plaza",trophy:"Golden trophy",
 outOf:"Out of stock",noWater:"No water",full:"FULL",catch:"Catch me",
 h_dog:"A pet is loose. Run into it to catch it.",h_dirty:"Drop the dirty load at a free washer.",h_bag:"Stock the laundromat counter.",h_bagServe:"Stock the counter, then stand on the serve spot.",h_supply:"Take the supplies to the shop that needs them.",h_cash:"Collect your coins.",h_buy:"You can afford “{0}”. Stand still on its green pad.",h_upg:"You can afford an upgrade.",h_stock:"A shop is out of stock. Fetch what it needs.",h_ready:"Clean laundry is ready at a washer.",h_hamper:"Pick up the dirty laundry from the hamper.",h_serve:"Stand on the serve spot to hand out laundry.",h_station:"Stand on a glowing work spot to serve the customer.",h_water:"Water is low. Upgrade the tank or the pump.",h_return:"Nothing needs these yet. Put them back at the depot.",h_idle:"Customers are on their way.",
 t_unl:"Unlocked: {0}",t_towels:"Each wash uses a towel. Wash used towels in the laundromat.",t_parts:"This shop needs supplies. Bring them from the depot.",t_caught:"Got it. Back on the table.",t_done:"Plaza complete. A new plaza is open.",t_all:"Every plaza is complete. You run the town.",t_combo:"This customer is visiting a second shop and pays 50% more.",
@@ -235,7 +237,7 @@ p0:"Corner Lot",p1:"Fuel Row",p2:"Drive-In Field",p3:"Pet Street",p4:"Market Str
 es:{tag:"Una lavadora. Un solar vacío. Construye la plaza más concurrida de la ciudad.",how:"Arrastra para caminar. Acércate a las cosas para recogerlas o dejarlas. Quédate sobre un punto brillante para atender o comprar.",open:"Abrir la tienda",back:"A trabajar",upg:"Mejoras",plz:"Plazas",menu:"Menú",snd:"Sonido",mus:"Música",on:"Sí",off:"No",lang:"Idioma",restart:"Reiniciar esta plaza",restart2:"Toca otra vez para borrar esta plaza",paused:"En pausa",resume:"Continuar",wb:"Bienvenido de nuevo",away:"Tu plaza ganó {0} monedas mientras no estabas.",collect:"Cobrar",
 L:"LAVANDERÍA",C:"AUTOLAVADO",P:"PELUQUERÍA CANINA",K:"REPARACIÓN DE MÓVILES",F:"GASOLINERA",R:"TALLER MECÁNICO",D:"AUTOCINE",J:"ZUMERÍA",S:"PUESTO DE SNACKS",H:"CLÍNICA VETERINARIA",Y:"GUARDERÍA CANINA",
 d_cleanTowel:"ALMACÉN DE TOALLAS",d_part:"ALMACÉN DE PIEZAS",d_fuel:"DEPÓSITO DE COMBUSTIBLE",d_fruit:"CAJA DE FRUTA",d_corn:"ALMACÉN DE MAÍZ",d_med:"ALMACÉN DE MEDICINAS",
-serve:"ATENDER",work:"TRABAJAR",openX:"Abrir {0}",hireN:"Contratar: {0}",washerN:"Lavadora {0}",cnt:"Mostrador",runL:"Repartidor de ropa",runT:"Repartidor de toallas",runS:"Repartidor de suministros",runF:"Operario de surtidor",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Servicios Riverside",chOpen:"Abierto",chShut:"Termina las plazas antes",f_tanker:"Llegó un camión cisterna. Usa la manguera para llenar los tanques.",f_dry:"Los tanques están vacíos. Descarga un camión.",next:"Abrir la siguiente plaza",trophy:"Trofeo de oro",
+serve:"ATENDER",work:"TRABAJAR",openX:"Abrir {0}",hireN:"Contratar: {0}",washerN:"Lavadora {0}",cnt:"Mostrador",runL:"Repartidor de ropa",runT:"Repartidor de toallas",runS:"Repartidor de suministros",runF:"Operario de surtidor",f_hose:"Hay un camión esperando. Usa la manguera.",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Servicios Riverside",chOpen:"Abierto",chShut:"Termina las plazas antes",f_tanker:"Llegó un camión cisterna. Usa la manguera para llenar los tanques.",f_dry:"Los tanques están vacíos. Descarga un camión.",next:"Abrir la siguiente plaza",trophy:"Trofeo de oro",
 outOf:"Sin existencias",noWater:"Sin agua",full:"LLENO",catch:"¡Atrápame!",
 h_dog:"Una mascota se escapó. Corre hacia ella para atraparla.",h_dirty:"Deja la ropa sucia en una lavadora libre.",h_bag:"Repón el mostrador de la lavandería.",h_bagServe:"Repón el mostrador y quédate en el punto de atención.",h_supply:"Lleva los suministros a la tienda que los necesita.",h_cash:"Recoge tus monedas.",h_buy:"Puedes pagar «{0}». Quédate quieto sobre su casilla verde.",h_upg:"Puedes pagar una mejora.",h_stock:"Una tienda se quedó sin existencias. Trae lo que necesita.",h_ready:"Hay ropa limpia lista en una lavadora.",h_hamper:"Recoge la ropa sucia del cesto.",h_serve:"Quédate en el punto de atención para entregar la ropa.",h_station:"Quédate en un punto de trabajo brillante para atender al cliente.",h_water:"Queda poca agua. Mejora el depósito o la bomba.",h_return:"Nada necesita esto todavía. Devuélvelo al almacén.",h_idle:"Los clientes están en camino.",
 t_unl:"Desbloqueado: {0}",t_towels:"Cada lavado usa una toalla. Lava las toallas usadas en la lavandería.",t_parts:"Esta tienda necesita suministros. Tráelos del almacén.",t_caught:"¡Atrapado! De vuelta a la mesa.",t_done:"Plaza completa. Hay una plaza nueva abierta.",t_all:"Todas las plazas están completas. La ciudad es tuya.",t_combo:"Este cliente visita una segunda tienda y paga un 50 % más.",
@@ -245,7 +247,7 @@ p0:"El Solar",p1:"Calle del Combustible",p2:"Campo del Autocine",p3:"Calle de la
 pt:{tag:"Uma lavadora. Um terreno vazio. Construa a praça mais movimentada da cidade.",how:"Arraste para andar. Chegue perto das coisas para pegar ou entregar. Fique em um ponto brilhante para atender ou comprar.",open:"Abrir a loja",back:"Ao trabalho",upg:"Melhorias",plz:"Praças",menu:"Menu",snd:"Som",mus:"Música",on:"Ligado",off:"Desligado",lang:"Idioma",restart:"Reiniciar esta praça",restart2:"Toque de novo para apagar esta praça",paused:"Pausado",resume:"Continuar",wb:"Bem-vindo de volta",away:"Sua praça ganhou {0} moedas enquanto você estava fora.",collect:"Coletar",
 L:"LAVANDERIA",C:"LAVA-RÁPIDO",P:"BANHO E TOSA",K:"CONSERTO DE CELULAR",F:"POSTO DE COMBUSTÍVEL",R:"OFICINA MECÂNICA",D:"CINEMA DRIVE-IN",J:"LOJA DE SUCOS",S:"LANCHONETE",H:"CLÍNICA VETERINÁRIA",Y:"CRECHE PARA PETS",
 d_cleanTowel:"DEPÓSITO DE TOALHAS",d_part:"DEPÓSITO DE PEÇAS",d_fuel:"DEPÓSITO DE COMBUSTÍVEL",d_fruit:"CAIXA DE FRUTAS",d_corn:"DEPÓSITO DE MILHO",d_med:"DEPÓSITO DE REMÉDIOS",
-serve:"ATENDER",work:"TRABALHAR",openX:"Abrir {0}",hireN:"Contratar: {0}",washerN:"Lavadora {0}",cnt:"Balcão",runL:"Ajudante de roupas",runT:"Ajudante de toalhas",runS:"Ajudante de suprimentos",runF:"Ajudante da bomba",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Posto Riverside",chOpen:"Aberto",chShut:"Conclua as praças antes",f_tanker:"Chegou um caminhão-tanque. Use a mangueira para encher os tanques.",f_dry:"Os tanques estão vazios. Descarregue um caminhão.",next:"Abrir a próxima praça",trophy:"Troféu de ouro",
+serve:"ATENDER",work:"TRABALHAR",openX:"Abrir {0}",hireN:"Contratar: {0}",washerN:"Lavadora {0}",cnt:"Balcão",runL:"Ajudante de roupas",runT:"Ajudante de toalhas",runS:"Ajudante de suprimentos",runF:"Ajudante da bomba",f_hose:"Há um caminhão esperando. Use a mangueira.",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Posto Riverside",chOpen:"Aberto",chShut:"Conclua as praças antes",f_tanker:"Chegou um caminhão-tanque. Use a mangueira para encher os tanques.",f_dry:"Os tanques estão vazios. Descarregue um caminhão.",next:"Abrir a próxima praça",trophy:"Troféu de ouro",
 outOf:"Sem estoque",noWater:"Sem água",full:"CHEIO",catch:"Me pegue!",
 h_dog:"Um pet fugiu. Corra até ele para pegá-lo.",h_dirty:"Coloque a roupa suja em uma lavadora livre.",h_bag:"Abasteça o balcão da lavanderia.",h_bagServe:"Abasteça o balcão e fique no ponto de atendimento.",h_supply:"Leve os suprimentos para a loja que precisa deles.",h_cash:"Colete suas moedas.",h_buy:"Você pode pagar “{0}”. Fique parado no quadrado verde.",h_upg:"Você pode pagar uma melhoria.",h_stock:"Uma loja está sem estoque. Traga o que ela precisa.",h_ready:"Há roupa limpa pronta em uma lavadora.",h_hamper:"Pegue a roupa suja no cesto.",h_serve:"Fique no ponto de atendimento para entregar a roupa.",h_station:"Fique em um ponto de trabalho brilhante para atender o cliente.",h_water:"A água está acabando. Melhore a caixa-d’água ou a bomba.",h_return:"Nada precisa disso ainda. Devolva ao depósito.",h_idle:"Os clientes estão a caminho.",
 t_unl:"Liberado: {0}",t_towels:"Cada lavagem usa uma toalha. Lave as toalhas usadas na lavanderia.",t_parts:"Esta loja precisa de suprimentos. Traga do depósito.",t_caught:"Peguei! De volta à mesa.",t_done:"Praça completa. Uma nova praça foi aberta.",t_all:"Todas as praças estão completas. A cidade é sua.",t_combo:"Este cliente visita uma segunda loja e paga 50% a mais.",
@@ -255,7 +257,7 @@ p0:"Terreno da Esquina",p1:"Rua do Posto",p2:"Campo do Drive-In",p3:"Rua dos Pet
 hi:{tag:"एक वॉशिंग मशीन। एक खाली प्लॉट। शहर का सबसे व्यस्त प्लाज़ा बनाइए।",how:"चलने के लिए कहीं भी खींचें। चीज़ें उठाने या रखने के लिए उनके पास जाएँ। सेवा देने या ख़रीदने के लिए चमकते निशान पर खड़े हों।",open:"दुकान खोलें",back:"काम पर लौटें",upg:"अपग्रेड",plz:"प्लाज़ा",menu:"मेनू",snd:"आवाज़",mus:"संगीत",on:"चालू",off:"बंद",lang:"भाषा",restart:"यह प्लाज़ा फिर से शुरू करें",restart2:"इस प्लाज़ा को मिटाने के लिए दोबारा दबाएँ",paused:"रुका हुआ",resume:"जारी रखें",wb:"वापसी पर स्वागत है",away:"आपकी ग़ैरमौजूदगी में प्लाज़ा ने {0} सिक्के कमाए।",collect:"ले लें",
 L:"लॉन्ड्री",C:"कार वॉश",P:"पेट सैलून",K:"फ़ोन रिपेयर",F:"पेट्रोल पंप",R:"कार रिपेयर",D:"ड्राइव-इन सिनेमा",J:"जूस कॉर्नर",S:"स्नैक्स शॉप",H:"पेट क्लिनिक",Y:"पेट प्ले हाउस",
 d_cleanTowel:"तौलिया गोदाम",d_part:"पुर्ज़ों का गोदाम",d_fuel:"ईंधन गोदाम",d_fruit:"फलों की पेटी",d_corn:"मक्के का गोदाम",d_med:"दवाओं का गोदाम",
-serve:"सेवा",work:"काम",openX:"{0} खोलें",hireN:"रखें: {0}",washerN:"वॉशिंग मशीन {0}",cnt:"काउंटर",runL:"कपड़े ढोने वाला",runT:"तौलिये ढोने वाला",runS:"सामान ढोने वाला",runF:"पंप सहायक",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"रिवरसाइड सर्विसेज़",chOpen:"खुला",chShut:"पहले सभी प्लाज़ा पूरे करें",f_tanker:"टैंकर आ गया है। नली लगाकर टंकी भरें।",f_dry:"टंकी खाली है। टैंकर खाली करें।",next:"अगला प्लाज़ा खोलें",trophy:"सोने की ट्रॉफ़ी",
+serve:"सेवा",work:"काम",openX:"{0} खोलें",hireN:"रखें: {0}",washerN:"वॉशिंग मशीन {0}",cnt:"काउंटर",runL:"कपड़े ढोने वाला",runT:"तौलिये ढोने वाला",runS:"सामान ढोने वाला",runF:"पंप सहायक",f_hose:"टैंकर खड़ा है। नली लगाएँ।",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"रिवरसाइड सर्विसेज़",chOpen:"खुला",chShut:"पहले सभी प्लाज़ा पूरे करें",f_tanker:"टैंकर आ गया है। नली लगाकर टंकी भरें।",f_dry:"टंकी खाली है। टैंकर खाली करें।",next:"अगला प्लाज़ा खोलें",trophy:"सोने की ट्रॉफ़ी",
 outOf:"सामान ख़त्म",noWater:"पानी ख़त्म",full:"भरा हुआ",catch:"पकड़ो मुझे",
 h_dog:"एक पालतू जानवर भाग गया है। उसे पकड़ने के लिए उसकी ओर दौड़ें।",h_dirty:"गंदे कपड़े किसी ख़ाली वॉशिंग मशीन में डालें।",h_bag:"लॉन्ड्री काउंटर पर धुले कपड़े रखें।",h_bagServe:"काउंटर पर कपड़े रखें, फिर सेवा वाले निशान पर खड़े हों।",h_supply:"सामान उस दुकान तक पहुँचाएँ जिसे उसकी ज़रूरत है।",h_cash:"अपने सिक्के उठाएँ।",h_buy:"आप “{0}” ख़रीद सकते हैं। उसके हरे पैड पर रुककर खड़े हों।",h_upg:"आप एक अपग्रेड ख़रीद सकते हैं।",h_stock:"एक दुकान का सामान ख़त्म हो गया है। ज़रूरी सामान लाएँ।",h_ready:"वॉशिंग मशीन पर धुले कपड़े तैयार हैं।",h_hamper:"टोकरी से गंदे कपड़े उठाएँ।",h_serve:"कपड़े देने के लिए सेवा वाले निशान पर खड़े हों।",h_station:"ग्राहक की सेवा के लिए चमकते काम वाले निशान पर खड़े हों।",h_water:"पानी कम है। टंकी या पंप को अपग्रेड करें।",h_return:"अभी इनकी ज़रूरत किसी को नहीं है। इन्हें गोदाम में वापस रख दें।",h_idle:"ग्राहक आ रहे हैं।",
 t_unl:"खुल गया: {0}",t_towels:"हर धुलाई में एक तौलिया लगता है। इस्तेमाल किए तौलिये लॉन्ड्री में धोएँ।",t_parts:"इस दुकान को सामान चाहिए। उसे गोदाम से लाएँ।",t_caught:"पकड़ लिया। वापस टेबल पर।",t_done:"प्लाज़ा पूरा हुआ। एक नया प्लाज़ा खुल गया है।",t_all:"सभी प्लाज़ा पूरे हो गए। पूरा शहर आपका है।",t_combo:"यह ग्राहक दूसरी दुकान पर भी जा रहा है और 50% ज़्यादा देगा।",
@@ -265,7 +267,7 @@ p0:"कोने का प्लॉट",p1:"पेट्रोल पंप ग
 te:{tag:"ఒక వాషింగ్ మెషిన్. ఒక ఖాళీ స్థలం. ఊరిలో అత్యంత రద్దీగా ఉండే ప్లాజాను నిర్మించండి.",how:"నడవడానికి ఎక్కడైనా లాగండి. వస్తువులను తీసుకోవడానికి లేదా పెట్టడానికి వాటి దగ్గరకు వెళ్లండి. సేవ చేయడానికి లేదా కొనడానికి మెరిసే గుర్తుపై నిలబడండి.",open:"దుకాణం తెరవండి",back:"పనికి తిరిగి వెళ్లండి",upg:"అప్‌గ్రేడ్‌లు",plz:"ప్లాజాలు",menu:"మెనూ",snd:"శబ్దం",mus:"సంగీతం",on:"ఆన్",off:"ఆఫ్",lang:"భాష",restart:"ఈ ప్లాజాను మళ్లీ మొదలుపెట్టండి",restart2:"ఈ ప్లాజాను తొలగించడానికి మళ్లీ నొక్కండి",paused:"ఆపివేయబడింది",resume:"కొనసాగించండి",wb:"తిరిగి స్వాగతం",away:"మీరు లేనప్పుడు మీ ప్లాజా {0} నాణేలు సంపాదించింది.",collect:"తీసుకోండి",
 L:"లాండ్రీ",C:"కార్ వాష్",P:"పెట్ సెలూన్",K:"ఫోన్ రిపేర్",F:"పెట్రోల్ బంక్",R:"కార్ రిపేర్",D:"డ్రైవ్-ఇన్ సినిమా",J:"జ్యూస్ షాప్",S:"స్నాక్స్ షాప్",H:"పెట్ క్లినిక్",Y:"పెట్ ప్లే హౌస్",
 d_cleanTowel:"టవల్ గోదాం",d_part:"విడిభాగాల గోదాం",d_fuel:"ఇంధన గోదాం",d_fruit:"పండ్ల పెట్టె",d_corn:"మొక్కజొన్న గోదాం",d_med:"మందుల గోదాం",
-serve:"సేవ",work:"పని",openX:"{0} తెరవండి",hireN:"నియమించండి: {0}",washerN:"వాషింగ్ మెషిన్ {0}",cnt:"కౌంటర్",runL:"బట్టలు మోసే సహాయకుడు",runT:"టవల్స్ మోసే సహాయకుడు",runS:"సరుకు మోసే సహాయకుడు",runF:"పంప్ సహాయకుడు",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"రివర్‌సైడ్ సర్వీసెస్",chOpen:"తెరిచి ఉంది",chShut:"ముందు ప్లాజాలు పూర్తి చేయండి",f_tanker:"ట్యాంకర్ వచ్చింది. గొట్టం పెట్టి ట్యాంకులు నింపండి.",f_dry:"ట్యాంకులు ఖాళీ. ట్యాంకర్‌ను ఖాళీ చేయండి.",next:"తదుపరి ప్లాజాను తెరవండి",trophy:"బంగారు ట్రోఫీ",
+serve:"సేవ",work:"పని",openX:"{0} తెరవండి",hireN:"నియమించండి: {0}",washerN:"వాషింగ్ మెషిన్ {0}",cnt:"కౌంటర్",runL:"బట్టలు మోసే సహాయకుడు",runT:"టవల్స్ మోసే సహాయకుడు",runS:"సరుకు మోసే సహాయకుడు",runF:"పంప్ సహాయకుడు",f_hose:"ట్యాంకర్ వేచి ఉంది. గొట్టం పెట్టండి.",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"రివర్‌సైడ్ సర్వీసెస్",chOpen:"తెరిచి ఉంది",chShut:"ముందు ప్లాజాలు పూర్తి చేయండి",f_tanker:"ట్యాంకర్ వచ్చింది. గొట్టం పెట్టి ట్యాంకులు నింపండి.",f_dry:"ట్యాంకులు ఖాళీ. ట్యాంకర్‌ను ఖాళీ చేయండి.",next:"తదుపరి ప్లాజాను తెరవండి",trophy:"బంగారు ట్రోఫీ",
 outOf:"సరుకు అయిపోయింది",noWater:"నీళ్లు లేవు",full:"నిండింది",catch:"నన్ను పట్టుకో",
 h_dog:"ఒక పెంపుడు జంతువు పారిపోయింది. దాన్ని పట్టుకోవడానికి దాని వైపు పరుగెత్తండి.",h_dirty:"మురికి బట్టలను ఖాళీగా ఉన్న వాషింగ్ మెషిన్‌లో వేయండి.",h_bag:"లాండ్రీ కౌంటర్‌పై ఉతికిన బట్టలు పెట్టండి.",h_bagServe:"కౌంటర్‌పై బట్టలు పెట్టి, సేవ గుర్తుపై నిలబడండి.",h_supply:"అవసరమైన దుకాణానికి సరుకు చేర్చండి.",h_cash:"మీ నాణేలను తీసుకోండి.",h_buy:"మీరు “{0}” కొనగలరు. దాని ఆకుపచ్చ ప్యాడ్‌పై కదలకుండా నిలబడండి.",h_upg:"మీరు ఒక అప్‌గ్రేడ్ కొనగలరు.",h_stock:"ఒక దుకాణంలో సరుకు అయిపోయింది. కావాల్సినవి తీసుకురండి.",h_ready:"వాషింగ్ మెషిన్ దగ్గర ఉతికిన బట్టలు సిద్ధంగా ఉన్నాయి.",h_hamper:"బుట్టలోంచి మురికి బట్టలు తీసుకోండి.",h_serve:"బట్టలు ఇవ్వడానికి సేవ గుర్తుపై నిలబడండి.",h_station:"కస్టమర్‌కు సేవ చేయడానికి మెరిసే పని గుర్తుపై నిలబడండి.",h_water:"నీళ్లు తక్కువగా ఉన్నాయి. ట్యాంక్ లేదా పంప్‌ను అప్‌గ్రేడ్ చేయండి.",h_return:"వీటిని ఇప్పుడు ఎవరికీ అవసరం లేదు. వాటిని గోదాంలో తిరిగి పెట్టండి.",h_idle:"కస్టమర్లు వస్తున్నారు.",
 t_unl:"తెరుచుకుంది: {0}",t_towels:"ప్రతి వాష్‌కు ఒక టవల్ కావాలి. వాడిన టవల్స్‌ను లాండ్రీలో ఉతకండి.",t_parts:"ఈ దుకాణానికి సరుకు కావాలి. దాన్ని గోదాం నుంచి తీసుకురండి.",t_caught:"దొరికింది. మళ్లీ టేబుల్‌పైకి.",t_done:"ప్లాజా పూర్తయింది. కొత్త ప్లాజా తెరుచుకుంది.",t_all:"అన్ని ప్లాజాలు పూర్తయ్యాయి. ఊరంతా మీదే.",t_combo:"ఈ కస్టమర్ రెండో దుకాణానికి కూడా వెళ్తున్నారు, 50% ఎక్కువ చెల్లిస్తారు.",
@@ -275,7 +277,7 @@ p0:"మూల స్థలం",p1:"పెట్రోల్ బంక్ వీ�
 id:{tag:"Satu mesin cuci. Satu lahan kosong. Bangun plaza paling ramai di kota.",how:"Seret di mana saja untuk berjalan. Dekati barang untuk mengambil atau menaruhnya. Berdiri di titik yang menyala untuk melayani atau membeli.",open:"Buka toko",back:"Kembali bekerja",upg:"Peningkatan",plz:"Plaza",menu:"Menu",snd:"Suara",mus:"Musik",on:"Nyala",off:"Mati",lang:"Bahasa",restart:"Ulangi plaza ini",restart2:"Ketuk lagi untuk menghapus plaza ini",paused:"Dijeda",resume:"Lanjutkan",wb:"Selamat datang kembali",away:"Plaza Anda menghasilkan {0} koin selama Anda pergi.",collect:"Ambil",
 L:"BINATU",C:"CUCI MOBIL",P:"SALON HEWAN",K:"SERVIS PONSEL",F:"SPBU",R:"BENGKEL MOBIL",D:"BIOSKOP DRIVE-IN",J:"KEDAI JUS",S:"KEDAI CAMILAN",H:"KLINIK HEWAN",Y:"PENITIPAN HEWAN",
 d_cleanTowel:"GUDANG HANDUK",d_part:"GUDANG SUKU CADANG",d_fuel:"GUDANG BAHAN BAKAR",d_fruit:"PETI BUAH",d_corn:"GUDANG JAGUNG",d_med:"GUDANG OBAT",
-serve:"LAYANI",work:"KERJA",openX:"Buka {0}",hireN:"Rekrut: {0}",washerN:"Mesin cuci {0}",cnt:"Meja kasir",runL:"Pengantar cucian",runT:"Pengantar handuk",runS:"Pengantar barang",runF:"Petugas pompa",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Riverside Services",chOpen:"Terbuka",chShut:"Selesaikan plaza dulu",f_tanker:"Truk tangki datang. Pakai selang untuk mengisi tangki.",f_dry:"Tangki kosong. Bongkar truk tangki.",next:"Buka plaza berikutnya",trophy:"Trofi emas",
+serve:"LAYANI",work:"KERJA",openX:"Buka {0}",hireN:"Rekrut: {0}",washerN:"Mesin cuci {0}",cnt:"Meja kasir",runL:"Pengantar cucian",runT:"Pengantar handuk",runS:"Pengantar barang",runF:"Petugas pompa",f_hose:"Truk tangki menunggu. Pakai selang.",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"Riverside Services",chOpen:"Terbuka",chShut:"Selesaikan plaza dulu",f_tanker:"Truk tangki datang. Pakai selang untuk mengisi tangki.",f_dry:"Tangki kosong. Bongkar truk tangki.",next:"Buka plaza berikutnya",trophy:"Trofi emas",
 outOf:"Stok habis",noWater:"Air habis",full:"PENUH",catch:"Tangkap aku",
 h_dog:"Seekor hewan kabur. Kejar untuk menangkapnya.",h_dirty:"Taruh cucian kotor di mesin cuci yang kosong.",h_bag:"Isi meja kasir binatu.",h_bagServe:"Isi meja kasir, lalu berdiri di titik layanan.",h_supply:"Antar barang ke toko yang membutuhkannya.",h_cash:"Ambil koin Anda.",h_buy:"Anda mampu membeli “{0}”. Berdiri diam di petak hijaunya.",h_upg:"Anda mampu membeli satu peningkatan.",h_stock:"Satu toko kehabisan stok. Ambilkan yang dibutuhkan.",h_ready:"Cucian bersih sudah siap di mesin cuci.",h_hamper:"Ambil cucian kotor dari keranjang.",h_serve:"Berdiri di titik layanan untuk menyerahkan cucian.",h_station:"Berdiri di titik kerja yang menyala untuk melayani pelanggan.",h_water:"Air hampir habis. Tingkatkan tangki atau pompa.",h_return:"Belum ada yang membutuhkannya. Kembalikan ke gudang.",h_idle:"Pelanggan sedang dalam perjalanan.",
 t_unl:"Terbuka: {0}",t_towels:"Setiap cucian memakai satu handuk. Cuci handuk bekas di binatu.",t_parts:"Toko ini butuh barang. Ambil dari gudang.",t_caught:"Tertangkap. Kembali ke meja.",t_done:"Plaza selesai. Plaza baru sudah terbuka.",t_all:"Semua plaza selesai. Kota ini milik Anda.",t_combo:"Pelanggan ini mengunjungi toko kedua dan membayar 50% lebih banyak.",
@@ -285,7 +287,7 @@ p0:"Lahan Pojok",p1:"Jalan SPBU",p2:"Lapangan Drive-In",p3:"Jalan Hewan",p4:"Jal
 ar:{tag:"غسالة واحدة. أرض فارغة واحدة. ابنِ أكثر ساحة ازدحامًا في المدينة.",how:"اسحب في أي مكان للمشي. اقترب من الأشياء لالتقاطها أو وضعها. قف على البقعة المضيئة للخدمة أو الشراء.",open:"افتح المتجر",back:"عُد إلى العمل",upg:"الترقيات",plz:"الساحات",menu:"القائمة",snd:"الصوت",mus:"الموسيقى",on:"تشغيل",off:"إيقاف",lang:"اللغة",restart:"إعادة هذه الساحة من البداية",restart2:"اضغط مرة أخرى لمسح هذه الساحة",paused:"متوقف مؤقتًا",resume:"متابعة",wb:"مرحبًا بعودتك",away:"ربحت ساحتك {0} عملة أثناء غيابك.",collect:"استلام",
 L:"المغسلة",C:"غسيل السيارات",P:"صالون الحيوانات",K:"إصلاح الهواتف",F:"محطة وقود",R:"تصليح السيارات",D:"سينما السيارات",J:"محل عصير",S:"محل وجبات خفيفة",H:"عيادة حيوانات",Y:"دار رعاية الحيوانات",
 d_cleanTowel:"مخزن المناشف",d_part:"مخزن القطع",d_fuel:"مخزن الوقود",d_fruit:"صندوق الفاكهة",d_corn:"مخزن الذرة",d_med:"مخزن الأدوية",
-serve:"خدمة",work:"عمل",openX:"افتح {0}",hireN:"وظّف: {0}",washerN:"غسالة {0}",cnt:"الطاولة",runL:"ناقل الغسيل",runT:"ناقل المناشف",runS:"ناقل المؤن",runF:"عامل المضخة",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"خدمات ريفرسايد",chOpen:"مفتوح",chShut:"أكمل الساحات أولاً",f_tanker:"وصلت شاحنة صهريج. استخدم الخرطوم لملء الخزانات.",f_dry:"الخزانات فارغة. فرّغ الصهريج.",next:"افتح الساحة التالية",trophy:"الكأس الذهبية",
+serve:"خدمة",work:"عمل",openX:"افتح {0}",hireN:"وظّف: {0}",washerN:"غسالة {0}",cnt:"الطاولة",runL:"ناقل الغسيل",runT:"ناقل المناشف",runS:"ناقل المؤن",runF:"عامل المضخة",f_hose:"الصهريج ينتظر. استخدم الخرطوم.",ch_shine:"Shine & Tune",ch_fuel:"Fuel & Go",fp0:"خدمات ريفرسايد",chOpen:"مفتوح",chShut:"أكمل الساحات أولاً",f_tanker:"وصلت شاحنة صهريج. استخدم الخرطوم لملء الخزانات.",f_dry:"الخزانات فارغة. فرّغ الصهريج.",next:"افتح الساحة التالية",trophy:"الكأس الذهبية",
 outOf:"نفد المخزون",noWater:"لا ماء",full:"ممتلئ",catch:"أمسكني",
 h_dog:"هرب حيوان أليف. اركض نحوه لتمسكه.",h_dirty:"ضع الغسيل المتسخ في غسالة فارغة.",h_bag:"املأ طاولة المغسلة بالغسيل النظيف.",h_bagServe:"املأ الطاولة ثم قف على بقعة الخدمة.",h_supply:"أوصل المؤن إلى المتجر الذي يحتاجها.",h_cash:"اجمع عملاتك.",h_buy:"يمكنك شراء «{0}». قف ثابتًا على مربعه الأخضر.",h_upg:"يمكنك شراء ترقية.",h_stock:"نفد المخزون من أحد المتاجر. أحضر ما يحتاجه.",h_ready:"الغسيل النظيف جاهز عند إحدى الغسالات.",h_hamper:"التقط الغسيل المتسخ من السلة.",h_serve:"قف على بقعة الخدمة لتسليم الغسيل.",h_station:"قف على بقعة العمل المضيئة لخدمة الزبون.",h_water:"الماء قليل. رقِّ الخزان أو المضخة.",h_return:"لا شيء يحتاجها الآن. أعدها إلى المخزن.",h_idle:"الزبائن في الطريق.",
 t_unl:"تم الفتح: {0}",t_towels:"كل غسلة تستهلك منشفة. اغسل المناشف المستعملة في المغسلة.",t_parts:"هذا المتجر يحتاج مؤنًا. أحضرها من المخزن.",t_caught:"أمسكته. عاد إلى الطاولة.",t_done:"اكتملت الساحة. فُتحت ساحة جديدة.",t_all:"اكتملت كل الساحات. المدينة كلها لك.",t_combo:"هذا الزبون يزور متجرًا ثانيًا ويدفع 50% أكثر.",
@@ -367,7 +369,7 @@ const SKIN=['#f2c9a0','#d9a273','#b97a4e','#8d5a3b','#f7d7b5'];
 const SHIRT=['#e4572e','#7b6cf6','#17bebb','#ffc914','#76b041','#ef6f9b','#5b8def','#f08a4b'];
 const CARCOL=['#e4572e','#5b8def','#ffc914','#76b041','#ef6f9b','#8e7dbe','#f4f1de'];
 const DOGCOL=['#c68b59','#f1e3c8','#6b4a35','#d9d9d9','#e0a458'];
-const STAFFCOL={lr:'#17bebb',tr:'#ef6f9b',sr:'#ffc914'};
+const STAFFCOL={lr:'#17bebb',tr:'#ef6f9b',sr:'#ffc914',fr:'#e8a33d'};
 
 /* ---------- chapters ----------
    Motor City Empire is planned as eight businesses, each with its own plazas,
@@ -391,6 +393,11 @@ const CHAPTERS=[
   {id:'race',    plazas:()=>[], soon:true},
   {id:'rent',    plazas:()=>[], soon:true}
 ];
+/* Testing only. The source says false and build.py only writes true when it is
+   asked for one, so the flag cannot reach a release build by being forgotten:
+   it has to be switched on deliberately, and a test fails if the committed
+   page ever carries it. */
+const DEV_UNLOCK=false;/*DEVFLAG*/
 const CH0='shine';
 const CHAP=Object.fromEntries(CHAPTERS.map(c=>[c.id,c]));
 const isChapter=id=>typeof id==='string'&&Object.prototype.hasOwnProperty.call(CHAP,id);
@@ -416,6 +423,7 @@ function chapterOpen(id){
   if(!isChapter(id))return false;
   if(!chapterPlazas(id).length)return false;
   if(id===CH0)return true;
+  if(DEV_UNLOCK)return true;   /* a tester opens any built chapter at once */
   return chapterDone(CH0);
 }
 function stashChapter(){
@@ -676,6 +684,7 @@ function shopN(sp){if(sp.t==='L')return 1+[1,2,3,4,5].filter(k=>has('w'+k)).leng
 const depotLive=s=>shops.some(sp=>sp.n&&SHOPS[sp.t].in===s);
 const SRN=()=>Math.min(6,2+depots.length),TRN=()=>Math.min(5,2+shops.filter(x=>SHOPS[x.t].bin).length);
 function recalc(){
+  syncStores();   /* a tank bought a moment ago is bigger now, not next visit */
   for(const sp of shops)sp.n=shopN(sp);
   /* pickup / dropoff points */
   PD={};
@@ -701,6 +710,11 @@ function recalc(){
   for(let n=1;n<=3;n++)if(has('lr'+n))want.push(['lr'+n,'lr',4.0+1.6*(n-1),13.0]);
   for(let n=1;n<=TRN();n++)if(has('tr'+n))want.push(['tr'+n,'tr',8.8+1.35*(n-1),13.0]);
   for(let n=1;n<=SRN();n++)if(has('sr'+n))want.push(['sr'+n,'sr',lau?15.6+1.35*(n-1):2.0+1.8*(n-1),lau?13.0:20.2]);
+  /* The hand who meets the lorries. Hired like any other, so he should stand
+     on the forecourt like any other: without this the player paid for someone
+     they never saw, and the deliveries unloaded themselves. He has no errands
+     to run, so he waits by the hose, which is where the job is. */
+  if(has('fr1')&&isFuelPlaza())want.push(['fr1','fr',HOSE[0],HOSE[1]]);
   if(SIM)want.push(['ghost','all',player.x,player.y]);
   for(const w of want)if(!staff.some(s=>s.id===w[0]))
     staff.push({id:w[0],type:w[1],x:w[2],y:w[3],hx:w[2],hy:w[3],col:STAFFCOL[w[1]]||'#ff6f59',stack:[],st:'idle',wait:rnd(0,.4),skin:pick(SKIN),wt:0,dropT:0,stuck:0,job:null});
@@ -768,10 +782,21 @@ liveEntity('tankers',
 /* Underground storage, per fuel kind, for the plaza now open. */
 let stores={},tankerT=0,tankerSeen=0;
 const STORE_BASE={petrol:260,diesel:220};
-const storeCap=k=>Math.round((STORE_BASE[k]||260)*(1+.8*lvl('store')));
+const storeCapAt=(k,l)=>Math.round((STORE_BASE[k]||260)*(1+.8*l));
+const storeCap=k=>storeCapAt(k,lvl('store'));
+const unloadRateAt=l=>22*(1+.35*l);
+/* the fullest-to-emptiest of the tanks, for the bar at the top of the screen */
+const fuelFrac=()=>{let f=1;for(const k in stores)if(stores[k].cap)f=Math.min(f,stores[k].w/stores[k].cap);return f};
 /* Litres a second onto the forecourt with one person on the hose. */
-const unloadRate=()=>22*(1+.35*lvl('flow'));
-const TANKER_LOAD=210,TANKER_GAP=26,TANKER_LOW=.6;
+const unloadRate=()=>unloadRateAt(lvl('flow'));
+const TANKER_GAP=26,TANKER_LOW=.6;
+/* A lorry brings most of a tankful, so a bigger tank means a bigger delivery
+   and not simply a longer wait for the same 210 litres. Without this the gap
+   between deliveries stayed around two and a half minutes however much was
+   bought: every new pump burned fuel as fast as the new tank could hold it,
+   and the forecourt never stopped being interrupted. */
+const tankerLoad=()=>{let cap=0;for(const k in stores)cap=Math.max(cap,stores[k].cap);
+  return Math.round(Math.max(120,cap*.82))};
 const TANKER_IN=[-5.5,5.4],TANKER_BAY=[1.4,5.4],TANKER_OUT=[44,5.4],TANKER_SPEED=5.2;
 /* Where somebody stands to work the hose. Beside the parked tanker, clear of
    the pump lane so the two jobs do not fight over the same square. */
@@ -800,8 +825,12 @@ function buildStores(){
      first thing a player does is serve a car rather than wait for a lorry */
   for(const k in stores)stores[k].w=stores[k].cap;
 }
-/* An upgrade to the tanks has to reach the tanks that are already there. */
-function restoreStores(){for(const k in stores)stores[k].cap=storeCap(k)}
+/* An upgrade to the tanks has to reach the tanks that are already there. Called
+   from recalc, so buying one takes effect where the player is standing rather
+   than the next time the plaza is opened. */
+function syncStores(){if(!fuelPlaza)return;
+  for(const k in stores){stores[k].cap=storeCap(k);stores[k].w=Math.min(stores[k].w,stores[k].cap)}}
+const restoreStores=syncStores;
 
 const lowestStore=()=>{let id=null,worst=2;
   for(const k in stores){const r=stores[k].cap?stores[k].w/stores[k].cap:1;if(r<worst){worst=r;id=k}}
@@ -814,7 +843,7 @@ function fuelTick(dt){
   /* A lorry is sent for when the tanks run down, not on a clock, so a plaza
      that is barely selling is not buried in deliveries it cannot use. */
   if(!tankers.length&&storeLow()&&tankerT>TANKER_GAP){
-    tankerT=0;tankers.push({x:TANKER_IN[0],y:TANKER_IN[1],st:'in',t:0,load:TANKER_LOAD,to:lowestStore()});
+    tankerT=0;tankers.push({x:TANKER_IN[0],y:TANKER_IN[1],st:'in',t:0,load:tankerLoad(),to:lowestStore()});
   }
   for(let i=tankers.length-1;i>=0;i--){
     const tk=tankers[i];
@@ -839,6 +868,28 @@ function fuelTick(dt){
       if(tk.x>TANKER_OUT[0])tankers.splice(i,1);
     }
   }
+}
+
+/* What a forecourt sells while the game is shut comes out of the ground. Without
+   this a plaza earned from the same tankful every morning for ever, which is
+   the one way time away could be farmed.
+   With the hand hired the lorries keep arriving and the tanks hold their level;
+   that is what the hire is for, and what the rate in autonomousRate assumes. */
+function offlineFuelUse(sec){
+  if(!fuelPlaza||!(sec>0)||has('fr1'))return 0;
+  let used=0;
+  for(const sp of shops){
+    const S0=SHOPS[sp.t];if(!sp.n||!S0.fu)continue;
+    const st=storeOf(sp);if(!st)continue;
+    let stations=0;
+    for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations+=1+.15*lvl('crewWork-h'+sp.t+k);
+    if(!stations)continue;
+    /* what the pumps could have put through, never more than is down there */
+    const could=stations/svcTime(sp)*sec*fuelNeed(sp);
+    const take=Math.min(st.w,could);
+    st.w-=take;used+=take;
+  }
+  return used;
 }
 
 /* ---- the chapter's plazas ----
@@ -990,7 +1041,12 @@ function readSave(sv){
   S.chapters={};
   for(const id in chapters)if(id!==S.chap)S.chapters[id]=chapters[id];
   const mine=vObj(chapters[S.chap]);
+  /* The table the whole game reads to know what a plaza is. Without this the
+     save said "fuel" while every lookup still answered with Shine & Tune, so
+     reopening the forecourt built the laundry and then saved it back over the
+     forecourt's own slot. */
   const plazas=chapterPlazas(S.chap);
+  PLZ=plazas;
   S.maxP=vNum(mine.maxP,0,0,Math.max(0,plazas.length-1))|0;
   S.cur=vNum(mine.cur,0,0,Math.max(0,plazas.length-1))|0;
   const pl=vArr(mine.pl);
@@ -1018,6 +1074,7 @@ function awardOffline(now=Date.now()){
   if(elapsed<60)return 0;
   S.offUsed=(S.offUsed||0)+elapsed;
   const earned=Math.floor(Math.min(PS.offlineRate||0,autonomousRate())*elapsed);
+  offlineFuelUse(elapsed);   /* what was sold while the game was shut is gone */
   if(earned>0){PS.coins+=earned;setMoney(false);save()}
   return earned;
 }
@@ -1546,9 +1603,15 @@ function advice(){
      up outside and both bays sat jammed with a car that could never be washed.
      A blocked shop earns nothing, so it is always the more useful thing to say. */
   if(waterWarn)return A('h_water',TANK[0],TANK[1]);
+  /* A pump is out of fuel, not out of stock: point at the hose if a lorry is
+     standing there, and otherwise say one is coming. */
+  if(stockWarn&&SHOPS[stockWarn.t].fu){
+    const tk=tankers.find(x=>x.st==='wait');
+    return tk?A('f_hose',HOSE[0],HOSE[1]):A('f_dry')}
   if(stockWarn){const d=supplySrc(SHOPS[stockWarn.t].in);return d?A('h_stock',d.x,d.y):A('h_stock')}
   if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
   if(tank.dryT>0)return A('h_water');
+  if(isFuelPlaza()&&fuelFrac()<.3&&tankers.some(x=>x.st==='wait'))return A('f_hose',HOSE[0],HOSE[1]);
   if(lau&&lau.q[0]?.arr&&lau.q[0].waited>30){
     if(!has('cash')&&piles.counter.includes('cleanBag'))return A('h_serve',LSERVE[0],LSERVE[1]);
     for(let i=0;i<lau.n;i++)if(count('wout'+i,['cleanBag']))return A('h_ready',LWX(i),9.1);
@@ -1577,7 +1640,11 @@ function drawMini(){
   mc.fillStyle='#fff';mc.strokeStyle='#182a26';mc.lineWidth=1.5;mc.beginPath();mc.arc(x(player.x),y(player.y),3.5,0,6.283);mc.fill();mc.stroke();
 }
 function updHud(){
-  const f=tank.w/tankCap();$('wbar').style.width=Math.round(f*100)+'%';$('water').classList.toggle('low',f<.15);
+  /* A forecourt has no water worth watching, so the same bar shows what it
+     does run on: the fullest of the tanks under the ground. */
+  const onFuel=isFuelPlaza(),f=onFuel?fuelFrac():tank.w/tankCap();
+  $('wbar').style.width=Math.round(f*100)+'%';
+  $('water').classList.toggle('low',f<.15);$('water').classList.toggle('fuel',onFuel);
   $('upDot').hidden=![...UPG,...crewUpgrades()].some(u=>(u.sec==='crew'||secOn(u.sec))&&lvl(u.id)<u.n&&PS.coins>=upCost(u));
   const t=Math.floor((PS.time%180)/180*24*60+8*60)%(24*60),hours=Math.floor(t/60),mins=t%60;
   $('dayTime').textContent=tr('day',dayIndex()+1)+' · '+String(hours).padStart(2,'0')+':'+String(mins).padStart(2,'0');
@@ -1940,7 +2007,7 @@ function draw(dt=.033){
       box(tk.x-.55,tk.y-.72+wob,2.0,.1,.5,.45,'#b98a2e');   /* the side stripe */
       for(const o of [-.95,.0,.95])box(tk.x+o,tk.y+.68+wob,.4,.26,.34,0,'#3d4350');
       if(tk.st==='wait'&&tk.load>0){
-        const f=tk.load/TANKER_LOAD;
+        const f=tk.load/Math.max(1,tankerLoad());
         box(tk.x-.55,tk.y+1.0+wob,1.9*Math.max(.05,f),.16,.1,1.45,'#f5d98a');
       }
     });
@@ -2085,6 +2152,8 @@ function upgradeDetail(u,l){if(l>=u.n)return tr('max');if(u.detail)return u.deta
   if(u.id==='scarry')return pair(sCap(),sCap()+1);
   if(u.id==='sspeed')return pair(sSpeed().toFixed(1),(sSpeed()+.5).toFixed(1));
   if(u.id==='tank')return pair(tankCap(),tankCap()+15);
+  if(u.id==='store'){const k=Object.keys(stores)[0]||'petrol';return pair(storeCapAt(k,l),storeCapAt(k,l+1),' L')}
+  if(u.id==='flow')return pair(unloadRateAt(l).toFixed(0),unloadRateAt(l+1).toFixed(0),' L/s');
   if(u.id==='pump')return pair(pumpRate().toFixed(1),(pumpRate()+.7).toFixed(1),'/s');
   if(u.id==='Lload')return pair(loadCap(),loadCap()+1);
   if(u.id==='Lwspeed')return pair(washTime().toFixed(1),(washTime()*.8).toFixed(1),'s');
