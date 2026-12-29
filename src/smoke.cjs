@@ -1217,3 +1217,53 @@ function openFuel(){
  assert(still,'he is still there a minute later');
  console.log('PASS: the hired pump hand appears on the forecourt and waits by the hose');
 }
+
+{
+ /* The money and the fuel have to come from the same sale. They were worked
+    out separately once: the earnings spread the tank over four hours however
+    brief the absence, while the fuel went at the pumps' own speed, so a minute
+    away emptied the tanks and paid nothing. */
+ const rows=[];
+ for(const sec of [60,300,3600,4*3600,12*3600]){
+   const g=openFuel();
+   const ps=g.getPS(),st=g.getStores();
+   ps.b['hG0']=1;g.recalc();
+   st.petrol.w=90;ps.coins=0;ps.offlineRate=g.autonomousRate();
+   g.S.last=Date.now()-sec*1000;g.S.offAt=0;g.S.offUsed=0;
+   const coins=g.awardOffline(Date.now());
+   rows.push({sec,coins,used:90-st.petrol.w,left:st.petrol.w});
+ }
+ for(const r of rows){
+   /* nothing may be taken without being paid for, and nothing paid for
+      without being taken */
+   if(r.used>0.01)assert(r.coins>0,'fuel was used but nothing was earned over '+r.sec+'s');
+   if(r.coins>0)assert(r.used>0.01,'coins were earned but no fuel was used over '+r.sec+'s');
+   assert(r.left>=-1e-6,'a tank never goes negative');
+   assert(r.used<=90+1e-6,'and never gives up more than it held');
+ }
+ /* the same petrol is worth the same money however long the game was shut */
+ const rate=rows.filter(r=>r.used>1).map(r=>r.coins/r.used);
+ const lo=Math.min(...rate),hi=Math.max(...rate);
+ assert(hi-lo<lo*.15,'a litre earns the same whatever the absence: '+rate.map(x=>x.toFixed(3)).join(', '));
+ /* a brief absence must not cost the whole tank */
+ const min1=rows[0];
+ assert(min1.left>50,'a minute away leaves most of the tank, '+Math.round(min1.left)+' L of 90');
+ /* a long absence is bounded by the fuel, not by the clock */
+ assert.equal(Math.round(rows[3].coins),Math.round(rows[4].coins),
+   'four hours and twelve hours both sell the same tankful');
+ console.log('PASS: time away pays for exactly the fuel it burns -',
+   rows.map(r=>Math.round(r.coins)+'c/'+Math.round(r.used)+'L').join('  '));
+}
+{
+ /* with the hand hired the lorries keep arriving, so the tanks hold their
+    level and the earnings are the pumps' own rate rather than the tank's */
+ const g=openFuel();
+ const ps=g.getPS(),st=g.getStores();
+ ps.b['hG0']=1;ps.b['fr1']=1;g.recalc();
+ st.petrol.w=90;ps.coins=0;ps.offlineRate=g.autonomousRate();
+ g.S.last=Date.now()-4*3600e3;g.S.offAt=0;g.S.offUsed=0;
+ const coins=g.awardOffline(Date.now());
+ assert(coins>500,'the hand keeps the forecourt earning through the night, got '+coins);
+ assert.equal(Math.round(st.petrol.w),90,'and the tanks stay where they were');
+ console.log('PASS: hiring the hand keeps the tanks full and the forecourt earning -',coins);
+}

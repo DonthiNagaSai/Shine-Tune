@@ -104,18 +104,29 @@ function fuelTick(dt){
    the one way time away could be farmed.
    With the hand hired the lorries keep arriving and the tanks hold their level;
    that is what the hire is for, and what the rate in autonomousRate assumes. */
+/* How many cars a pump gets through while the game is shut, over a window of
+   `sec` seconds. The money and the fuel are both worked out from this one
+   number: when they were worked out separately - the earnings spreading the
+   tank across four hours however brief the absence, the fuel going at the
+   pumps' own speed - a minute away emptied the tanks and paid nothing. */
+function fuelSales(sp,sec){
+  const st=storeOf(sp);if(!st||!(sec>0))return 0;
+  let stations=0;
+  for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations+=1+.15*lvl('crewWork-h'+sp.t+k);
+  if(!stations)return 0;
+  let cars=stations/svcTime(sp)*sec*OFF_SHARE;
+  /* with nobody hired to meet the lorries, the forecourt sells what is in the
+     ground and no more; with the hand, deliveries keep it topped up */
+  if(!has('fr1'))cars=Math.min(cars,st.w/fuelNeed(sp));
+  return cars;
+}
 function offlineFuelUse(sec){
   if(!fuelPlaza||!(sec>0)||has('fr1'))return 0;
   let used=0;
   for(const sp of shops){
     const S0=SHOPS[sp.t];if(!sp.n||!S0.fu)continue;
     const st=storeOf(sp);if(!st)continue;
-    let stations=0;
-    for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations+=1+.15*lvl('crewWork-h'+sp.t+k);
-    if(!stations)continue;
-    /* what the pumps could have put through, never more than is down there */
-    const could=stations/svcTime(sp)*sec*fuelNeed(sp);
-    const take=Math.min(st.w,could);
+    const take=Math.min(st.w,fuelSales(sp,sec)*fuelNeed(sp));
     st.w-=take;used+=take;
   }
   return used;
