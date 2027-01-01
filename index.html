@@ -1785,7 +1785,8 @@ function setLang(l){S.lang=l;applyLang();save()}
 
 function start(data){
   const sv=(data&&data.pl)?data:loadLocal();
-  if(sv&&sv.pl){S.cur=Math.min(sv.cur||0,PLAZAS.length-1);S.maxP=sv.maxP||0;S.snd=sv.snd!==false;S.mus=sv.mus!==false;S.last=sv.last||0;S.offAt=+sv.offAt||0;S.offUsed=Math.max(0,+sv.offUsed||0);S.seen=sv.seen||{};S.zoom=Math.max(.65,Math.min(1.45,Number(sv.zoom)||1));S.guide=sv.guide!==false;S.map=sv.map!==false;S.outfit=Math.max(0,Math.min(3,sv.outfit|0));S.decor=Math.max(0,Math.min(2,sv.decor|0));
+  if(sv&&sv.pl){S.cur=Math.min(sv.cur||0,PLAZAS.length-1);S.maxP=sv.maxP||0;S.snd=sv.snd!==false;S.mus=sv.mus!==false;S.last=sv.last||0;S.offAt=+sv.offAt||0;S.offUsed=Math.max(0,+sv.offUsed||0);S.seen=sv.seen||{};S.zoom=Math.max(.65,Math.min(1.45,Number(sv.zoom)||1));S.guide=sv.guide!==false;S.map=sv.map!==false;S.outfit=Math.max(0,Math.min(3,sv.outfit|0));S.decor=Math.max(0,Math.min(2,sv.decor|0));S.tut=sv.tut===true;/* written into every save since 1.0 and never read back, so
+      turning the tutorial replay on lasted only until the game was closed */
     S.pl=PLAZAS.map((_,i)=>Object.assign(newPS(),sv.pl[i]||{}));if(sv.lang&&T[sv.lang])S.lang=sv.lang}
   else{const nl=(navigator.language||'en').slice(0,2).toLowerCase();if(T[nl])S.lang=nl}
   fillLang($('langSel'));fillLang($('langSel2'));
