@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,plazaUsesWater,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,plazaUsesWater,SHOPS,K,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -238,6 +238,42 @@ console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,
    hours.push(+r.hours.toFixed(2))}
  assert(hours.every(h=>h>=4.5&&h<=6.5),'every plaza still runs 5-6 hours: '+hours.join(' / '));
  console.log('PASS: plazas still run to length after the opening discount -',hours.join(' / '));}
+
+/* ---------- every item a shop handles can be drawn ----------
+   drawPile and drawStack look the item up in K and read its colour. A shop
+   whose goods are missing from K crashed the whole draw loop the moment one
+   landed in a pile: the screen stopped redrawing on a restored forecourt with
+   a convenience store. Check the tables against each other instead of waiting
+   for a player to find it. */
+{
+ const K=t.K||context.window.K, SH=t.SHOPS;
+ const missing=[];
+ for(const k of Object.keys(SH)){
+   for(const f of ['in','bin']){
+     const item=SH[k][f];
+     if(item&&!(K&&K[item]&&K[item].c))missing.push(k+'.'+f+'='+item);
+   }
+ }
+ assert.equal(missing.join(' '),'','every shop item has a colour in K: '+missing.join(' '));
+ /* The same lookup draws a flying item. A fly() called with a kind K does not
+    know took the draw loop down with it on a working forecourt. */
+ const src=require('fs').readFileSync(__dirname+'/../index.html','utf8');
+ const bad=[];
+ for(const m of src.matchAll(/fly\('([a-zA-Z]+)'/g))
+   if(m[1]!=='cash'&&!(K&&K[m[1]]&&K[m[1]].c))bad.push(m[1]);
+ assert.equal([...new Set(bad)].join(' '),'','every fly() kind can be drawn: '+bad.join(' '));
+ console.log('PASS: every item a shop handles or throws can be drawn');
+ /* Every supply pile prints tr('d_'+kind). A kind with no entry showed the raw
+    key, 'd_goods', on the convenience-store forecourt. */
+ const langs=Object.keys(t.T), kinds=new Set();
+ for(const k of Object.keys(SH)) if(SH[k].in) kinds.add(SH[k].in);
+ const gaps=[];
+ for(const kind of kinds)
+   for(const L of langs)
+     if(!t.T[L]['d_'+kind]) gaps.push(L+'.d_'+kind);
+ assert.equal(gaps.join(' '),'','every supply pile is named in every language: '+gaps.join(' '));
+ console.log('PASS: every supply pile is named in all '+langs.length+' languages');
+}
 
 /* ---------- daily objectives and achievements ---------- */
 for(const lang of Object.keys(t.T))

@@ -1,6 +1,7 @@
 /* ---------- world data ---------- */
 const K={dirtyBag:{c:'#9a8463'},cleanBag:{c:'#3fa9dc'},dirtyTowel:{c:'#c2ad84'},cleanTowel:{c:'#ffffff'},
-  part:{c:'#f5a623'},fuel:{c:'#e05b3a'},fruit:{c:'#ff8a3d'},corn:{c:'#ffd84d'},med:{c:'#5fd0b0'}};
+  part:{c:'#f5a623'},fuel:{c:'#e05b3a'},fruit:{c:'#ff8a3d'},corn:{c:'#ffd84d'},med:{c:'#5fd0b0'},
+  goods:{c:'#b9824f'}};
 const CLEANED={dirtyBag:'cleanBag',dirtyTowel:'cleanTowel'};
 /* k: customer kind, in: supply consumed, bin: dirty item produced, w: water, t: seconds, p: base price */
 const SHOPS={

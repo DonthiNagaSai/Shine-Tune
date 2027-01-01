@@ -202,7 +202,7 @@ function fuelTick(dt){
       else{PS.coins=Math.max(0,PS.coins-bill);fuelSpend+=bill}
       st.w+=moved;tk.load-=moved;
       if(!SIM)setMoney(false);
-      if(!SIM&&Math.random()<.06)fly('coin',tk.x,tk.y,.8,st.x||tk.x,tk.y,.2);
+      if(!SIM&&Math.random()<.06)fly('cash',tk.x,tk.y,.8,st.x||tk.x,tk.y,.2);
     }else{
       tk.x+=TANKER_SPEED*dt;
       if(tk.x>TANKER_OUT[0])tankers.splice(i,1);
