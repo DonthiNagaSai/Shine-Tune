@@ -317,7 +317,7 @@ function draw(dt=.033){
   const L=[],add=(d,f)=>L.push([d,f]);
   for(const t of TREES)if(inView(t[0],t[1],.7,75*Z))add(t[0]+t[1],()=>tree(t[0],t[1]));
   for(const d of SCENERY)if(inView(d.x,d.y,.4,65*Z))add(d.x+d.y,()=>d.bench?bench(d.x,d.y):planter(d.x,d.y));
-  add(TANK[0]+TANK[1]-.6,()=>{const f=tank.w/tankCap();
+  if(plazaUsesWater())add(TANK[0]+TANK[1]-.6,()=>{const f=tank.w/tankCap();
     for(const o of [[-.45,-.45],[.45,-.45],[-.45,.45],[.45,.45]])box(TANK[0]+o[0],TANK[1]+o[1],.14,.14,.7,0,'#6a6480');
     box(TANK[0],TANK[1],1.25,1.25,.12,.7,'#7d7996');if(f>.02)box(TANK[0],TANK[1],1.15,1.15,1.1*f,.82,'#5fb8ee');
     ctx.globalAlpha=.3;box(TANK[0],TANK[1],1.2,1.2,1.15,.82,'#dfe9f5');ctx.globalAlpha=1;

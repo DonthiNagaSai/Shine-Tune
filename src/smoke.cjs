@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,plazaUsesWater,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -964,6 +964,20 @@ function openFuel(){
  /* a chapter with nothing built stays shut however much has been done */
  assert.equal(g.chapterOpen('race'),false,'a chapter with no plazas yet stays shut');
  console.log('PASS: Fuel & Go unlocks only once Shine & Tune is finished');
+}
+{
+ /* The water tower belongs to plazas that have a tap. A forecourt sells fuel
+    and electricity, so the tower is not built there - it used to stand on the
+    petrol station feeding nothing. */
+ const {t:g0}=bootWith(null);
+ assert.equal(g0.plazaUsesWater(),true,'a Shine & Tune plaza has the tower from the first morning');
+ const g=openFuel();
+ assert.equal(g.plazaUsesWater(),false,'the first forecourt has no use for water');
+ for(let i=0;i<g.FUEL_PLAZAS.length;i++){
+   g.getPS().done=true;g.S.maxP=i;g.enterPlaza(i);
+   assert.equal(g.plazaUsesWater(),false,'nor does forecourt '+(i+1));
+ }
+ console.log('PASS: the water tower stands only where something draws water');
 }
 {
  const g=openFuel();

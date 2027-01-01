@@ -20,6 +20,14 @@ let waterTurn=0,waterT=0,waterHold=0,washerTurn=0,laundryCheckT=0;
    actually draw — capped at WATER_HOLD_MAX so a shop with a big draw cannot sit
    on the tap and starve the shops that only need a unit or two. */
 const WATER_TURN_S=2,WATER_HOLD_MAX=6;
+/* A forecourt has no washer, no laundry and no tap: the water tower that
+   every Shine & Tune plaza carries has nothing to feed there, so it is not
+   built. Read from the plaza's shop list, not from what is built yet, so the
+   tower is there from the first morning on the plazas that do need it. */
+function plazaUsesWater(){
+  const list=(PZ&&PZ.shops)||[];
+  for(const t of list){if(t==='L')return true;const S0=SHOPS[t];if(S0&&S0.w)return true}
+  return false}
 function waterUsers(){const u=[];
   if(lau&&lau.n)u.push('L');
   for(const sp of shops){if(sp.t==='L'||!sp.n)continue;if(SHOPS[sp.t].w)u.push(sp.t)}

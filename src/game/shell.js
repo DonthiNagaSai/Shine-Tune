@@ -144,7 +144,7 @@ function renderMenu(){$('replayBtn').textContent=tr(S.tut?'on':'off');$('sndBtn'
 function fillLang(sel){sel.textContent='';for(const l of LANGS){const o=el('option','',l[1]);o.value=l[0];sel.appendChild(o)}sel.value=S.lang}
 function applyLang(){sceneDirty=true;document.documentElement.lang=S.lang;$('wrap').dir=S.lang==='ar'?'rtl':'ltr';
   $('upTxt').textContent=tr('upg');$('mapBtn').textContent=tr('plz');$('menuBtn').textContent=tr('menu');
-  $('sTag').textContent=tr('tag');$('sHow').textContent=tr('how');$('sLang').textContent=tr('lang');
+  $('sTag').textContent=tr('tag');$('sChaps').textContent=tr('chaps');$('sHow').textContent=tr('how');$('sLang').textContent=tr('lang');
   $('goBtn').textContent=tr(S.pl.some(p=>p.coins>0||Object.keys(p.b).length)?'back':'open');
   $('pTitle').textContent=tr('upg');$('closeBtn').textContent=tr('back');$('mTitle').textContent=tr('plz');$('mClose').textContent=tr('back');
   $('mnTitle').textContent=tr('paused');$('lSnd').textContent=tr('snd');$('lMus').textContent=tr('mus');$('lLang').textContent=tr('lang');$('resumeBtn').textContent=tr('resume');
