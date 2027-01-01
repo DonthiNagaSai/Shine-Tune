@@ -11,6 +11,22 @@ const document={getElementById(id){return elements[id]??=elt(id)},createElement:
 for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)document.getElementById(id).appendChild(elt('option'))}
 let saves={};const context={console,document,window:null,localStorage:{getItem:k=>saves[k]||null,setItem:(k,v)=>{saves[k]=v}},navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};context.window=context;
 vm.runInNewContext(testCode,context);const t=context.test;
+/* A whole fresh game with a given save already on disk, sharing nothing with
+   the harness above. Used by the tests that care what a restart does. */
+function bootWith(raw){
+  const grad2={addColorStop(){}};
+  const cv=new Proxy({fillText(){},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad2},createRadialGradient(){return grad2}},{get(t,k){return t[k]??(()=>{})}});
+  const els={};const el=id=>({_id:id,innerHTML:'',textContent:'',style:{},classList:{toggle(){},add(){},remove(){}},children:[],get options(){return this.children},getContext(){return cv},getBoundingClientRect(){return{width:430,height:850,left:0,top:0}},width:160,height:96,addEventListener(){},setAttribute(){},appendChild(n){this.children.push(n)},append(...n){n.forEach(x=>this.appendChild(x))},hidden:false});
+  const doc={getElementById(id){return els[id]??=el(id)},createElement:el,createTextNode:s=>s,body:el('body'),documentElement:el('html'),addEventListener(){}};
+  for(const id of ['outfitSel','decorSel']){for(let i=0;i<(id==='outfitSel'?4:3);i++)doc.getElementById(id).appendChild(el('option'))}
+  const store=raw===null?{}:{'shine-tune-v1':raw};
+  const ctx={console:{log(){},warn(){},error(){}},document:doc,window:null,
+    localStorage:{getItem:k=>(k in store?store[k]:null),setItem:(k,v)=>{store[k]=v}},
+    navigator:{language:'en',vibrate(){}},performance:{now:()=>0},requestAnimationFrame(){},
+    matchMedia:()=>({matches:false}),addEventListener(){},devicePixelRatio:1};
+  ctx.window=ctx;vm.runInNewContext(testCode,ctx);
+  return {t:ctx.test,store};
+}
 assert(t,'test harness initialized');
 const $=id=>document.getElementById(id);
 t.openPrivacy();assert.equal($('start').hidden,true);assert.equal($('privacy').hidden,false);
@@ -719,4 +735,30 @@ t.enterPlaza(0);
  const d2=t.awardOffline(now+48*H);
  assert(d2>0&&Math.abs(d2-d1)<=2,'the next day starts a fresh budget');
  console.log('PASS: a day away pays for a day, not for each visit -',once,'however often it is opened');
+}
+
+/* ---- the replay-tutorial switch survives a restart ----
+   It was written into every save since 1.0 and never read back, so turning it
+   on lasted until the game was closed. A setting rather than progress, which
+   is why it went unnoticed for so long. */
+{
+ const saveWith=tut=>{
+   const d=JSON.parse(JSON.stringify(t.saveData()));
+   d.tut=tut;return JSON.stringify(d);
+ };
+ for(const want of [true,false]){
+   const raw=saveWith(want);
+   assert.equal(JSON.parse(raw).tut,want,'the switch is written out as '+want);
+   const {t:re}=bootWith(raw);
+   assert.equal(re.S.tut,want,'and comes back '+want+' after a restart');
+   assert.equal(JSON.parse(JSON.stringify(re.saveData())).tut,want,'and is still '+want+' when saved again');
+ }
+ /* anything that is not a plain true counts as off, so a damaged save cannot
+    switch the tutorial on over a finished plaza */
+ for(const bad of ['"yes"','1','null','{}']){
+   const d=JSON.parse(saveWith(false));d.tut=JSON.parse(bad);
+   const {t:re}=bootWith(JSON.stringify(d));
+   assert.equal(re.S.tut,false,'tut of '+bad+' counts as off');
+ }
+ console.log('PASS: the replay-tutorial switch survives closing and reopening, both ways');
 }
