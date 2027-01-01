@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -1258,15 +1258,25 @@ function openFuel(){
 {
  /* with the hand hired the lorries keep arriving, so the tanks hold their
     level and the earnings are the pumps' own rate rather than the tank's */
- const g=openFuel();
- const ps=g.getPS(),st=g.getStores();
- ps.b['hG0']=1;ps.b['fr1']=1;g.recalc();
- st.petrol.w=90;ps.coins=0;ps.offlineRate=g.autonomousRate();
- g.S.last=Date.now()-4*3600e3;g.S.offAt=0;g.S.offUsed=0;
- const coins=g.awardOffline(Date.now());
- assert(coins>500,'the hand keeps the forecourt earning through the night, got '+coins);
- assert.equal(Math.round(st.petrol.w),90,'and the tanks stay where they were');
- console.log('PASS: hiring the hand keeps the tanks full and the forecourt earning -',coins);
+ const night=hires=>{
+   const g=openFuel();
+   const ps=g.getPS(),st=g.getStores();
+   for(const h of hires)ps.b[h]=1;
+   g.recalc();
+   st.petrol.w=90;ps.coins=0;ps.offlineRate=g.autonomousRate();
+   g.S.last=Date.now()-4*3600e3;g.S.offAt=0;g.S.offUsed=0;
+   return {coins:g.awardOffline(Date.now()),fuel:st.petrol.w};
+ };
+ const hand=night(['hG0','fr1']);
+ const both=night(['hG0','fr1','mech1']);
+ assert(hand.coins>0,'the hand keeps the forecourt earning through the night');
+ assert.equal(Math.round(hand.fuel),90,'and the tanks stay where they were');
+ /* with nobody to mend them the pumps wear out and stand idle, so the engineer
+    is worth his wages overnight as well as during the day */
+ assert(both.coins>hand.coins*2,
+   'the engineer keeps them running: '+both.coins+' against '+hand.coins);
+ console.log('PASS: overnight, the hand keeps the tanks full and the engineer keeps the pumps running -',
+   hand.coins,'->',both.coins);
 }
 
 {
@@ -1296,9 +1306,10 @@ function openFuel(){
     burn fuel for custom the forecourt never gets. */
  const g=openFuel();
  const ps=g.getPS();
- /* the hand is hired so the tank is not the thing doing the limiting: this is
-    about whether pumps alone can conjure custom that never arrives */
- ps.b['fr1']=1;ps.b['hG0']=1;g.recalc();
+ /* the hand and the engineer are hired so that neither the tank nor worn-out
+    pumps are doing the limiting: this is about whether pumps alone can conjure
+    custom that never arrives */
+ ps.b['fr1']=1;ps.b['mech1']=1;ps.b['hG0']=1;g.recalc();
  const one=g.autonomousRate(3600);
  ps.b['sG1']=1;ps.b['hG1']=1;ps.b['sG2']=1;ps.b['hG2']=1;ps.b['sG3']=1;ps.b['hG3']=1;
  g.recalc();
@@ -1308,7 +1319,7 @@ function openFuel(){
  /* and what four pumps burn is paid for, down to the litre */
  const g2=openFuel();
  const p2=g2.getPS();
- for(const k of ['hG0','sG1','hG1','sG2','hG2','sG3','hG3'])p2.b[k]=1;
+ for(const k of ['hG0','sG1','hG1','sG2','hG2','sG3','hG3','mech1'])p2.b[k]=1;
  p2.u.store=4;g2.recalc();
  const st=g2.getStores();st.petrol.w=st.petrol.cap;
  const before=st.petrol.w;
@@ -1317,8 +1328,11 @@ function openFuel(){
  const coins=g2.awardOffline(Date.now());
  const used=before-st.petrol.w;
  assert(used>0&&used<before,'some of the tank went, but not all of it: '+used.toFixed(0)+' of '+before);
- assert(Math.abs(coins-(used/9)*g2.price(g2.getShops()[0]))<=3,
-   'four pumps still pay for exactly what they burn: '+coins+' for '+used.toFixed(0)+' L');
+ /* the takings are the pump price less what mending the pumps cost, so they
+    sit just under the gross rather than exactly on it */
+ const gross=(used/9)*g2.price(g2.getShops()[0]);
+ assert(coins<=gross+1,'takings never exceed the pump price: '+coins+' vs '+Math.round(gross));
+ assert(coins>gross*.9,'and the upkeep is a margin, not most of it: '+coins+' of '+Math.round(gross));
  console.log('PASS: extra pumps are held to the custom that arrives -',(four/one).toFixed(2)+'x for four pumps');
 }
 
@@ -1410,4 +1424,75 @@ function openFuel(){
  for(let i=0;i<60*600&&!earned;i++){g.update(.05);earned=sp.cash+ps.coins}
  assert(earned>0,'and the forecourt can earn again, till '+Math.round(sp.cash)+' wallet '+Math.round(ps.coins)+' fuel '+Math.round(st.petrol.w));
  console.log('PASS: a broke and dry forecourt is restarted on credit, not left dead');
+}
+
+{
+ /* Credit is lent, not given. Running the till dry on purpose should buy time
+    and nothing else, or the cheapest way to run a forecourt is to never pay. */
+ const g=openFuel();
+ const ps=g.getPS(),st=g.getStores(),sp=g.getShops()[0];
+ /* a forecourt with a few pumps working, so it can trade its way out rather
+    than limp along at the margin for ever */
+ for(const k of ['hG0','sG1','hG1','sG2','hG2','fr1','mech1'])ps.b[k]=1;
+ g.recalc();
+ ps.coins=0;st.petrol.w=0;sp.cash=0;g.setTankers([]);
+ for(let i=0;i<60*150;i++)g.update(.05);
+ assert(st.petrol.w>0,'the supplier drops off enough to restart');
+ assert(g.fuelDebt()>0,'and puts it on the slate, owing '+Math.round(g.fuelDebt()));
+ /* now it trades, and the supplier takes its cut until the slate is clear */
+ const owed=g.fuelDebt();
+ /* the supplier takes its cut as the takings are collected, so stand at the
+    till: a player who never collects never spends the money either */
+ const c=g.cashAt(sp);
+ g.player.x=c[0];g.player.y=c[1];
+ let guard=0;
+ while(g.fuelDebt()>0&&guard++<60*20*60*30)g.update(.05);
+ assert.equal(g.fuelDebt(),0,'the slate is settled out of what the pumps take');
+ assert(ps.coins+sp.cash>0,'and the forecourt is trading on its own again');
+ /* the lent fuel is counted as paid for, so the books balance */
+ assert(g.fuelSpend()>=owed-1,'the lent fuel ends up paid for: spent '+Math.round(g.fuelSpend())+' against '+Math.round(owed));
+ console.log('PASS: emergency fuel is lent and repaid out of takings -',Math.round(owed),'owed, then clear');
+}
+{
+ /* The engineer does the job without the player anywhere near, over and over. */
+ const g=openFuel();
+ const ps=g.getPS(),sp=g.getShops()[0];
+ ps.coins=200000;ps.b['hG0']=1;ps.b['fr1']=1;ps.b['mech1']=1;g.recalc();
+ g.getStores().petrol.w=g.getStores().petrol.cap;
+ g.player.x=-99;g.player.y=-99;          /* the far side of the world */
+ let repairs=0,wasBroke=false;
+ for(let i=0;i<60*60*20;i++){
+   g.update(.05);
+   const b=!!sp.st[0].broke;
+   if(wasBroke&&!b)repairs++;
+   wasBroke=b;
+ }
+ assert(repairs>=2,'the engineer mends them again and again, '+repairs+' times');
+ assert(!sp.st[0].broke,'and does not leave one shut');
+ console.log('PASS: the engineer keeps the pumps running unattended -',repairs,'repairs');
+}
+{
+ /* A forecourt saved before any of this existed has to open under it. */
+ const g=openFuel();
+ g.getPS().coins=8000;
+ const live=g.liveState();
+ /* strip out everything the new mechanics added, as an older save would be */
+ delete live.ext.stores;
+ for(const s of live.shops)for(const st of s.st){delete st.wear;delete st.broke;delete st.fix}
+ const raw=JSON.stringify(live);
+ assert.equal(g.restoreLive(JSON.parse(raw)),true,'an older forecourt restores');
+ const st=g.getStores();
+ assert(st.petrol&&st.petrol.cap>0,'with tanks under it');
+ assert(Number.isFinite(st.petrol.w)&&st.petrol.w>=0,'holding a sane amount, got '+st.petrol.w);
+ assert.equal(g.fuelDebt(),0,'owing nothing it never borrowed');
+ const sp=g.getShops()[0];
+ for(const s of sp.st){
+   assert(!s.broke,'no pump starts broken');
+   assert(s.wear===undefined||s.wear>=0,'and wear is sane');
+ }
+ /* and it runs: wear accrues, money moves, nothing throws */
+ g.getPS().coins=8000;g.getPS().b['hG0']=1;g.recalc();
+ assert.doesNotThrow(()=>{for(let i=0;i<60*120;i++)g.update(.05)},'and plays on');
+ assert(sp.cash>0,'earning again');
+ console.log('PASS: a Chapter 2 save from before fuel costs and wear opens safely');
 }

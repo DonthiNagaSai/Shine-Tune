@@ -20,6 +20,11 @@ const FUEL_BUY=1.32;
 const fuelBuyAt=l=>FUEL_BUY*(1-.09*l);
 const fuelBuy=()=>fuelBuyAt(lvl('supply'));
 let fuelSpend=0;   /* what this plaza has paid the supplier, for the books */
+/* Fuel dropped off when the forecourt could not pay is lent, not given. The
+   debt comes off what the pumps take until it is settled, so running the till
+   dry on purpose buys time and nothing else. */
+let fuelDebt=0;
+const DEBT_CUT=.5;   /* half of each sale goes to the supplier while owing */
 /* Pumps wear out. A worn pump stops until somebody puts it right, which costs
    money and takes a moment, so a busy forecourt has something to look after
    besides its queue. Servicing slows the wear; the engineer sees to it
@@ -89,9 +94,17 @@ const fuelNeed=sp=>{const f=SHOPS[sp.t].fu;return f?f[1]:0};
 const storeOf=sp=>{const f=SHOPS[sp.t].fu;return f?stores[f[0]]:null};
 function mayPump(sp){const st=storeOf(sp);return!!st&&st.w>=fuelNeed(sp)}
 function takeFuel(sp){const st=storeOf(sp);if(st)st.w=Math.max(0,st.w-fuelNeed(sp))}
+/* What the supplier keeps from a sale while the forecourt is in arrears. */
+function settleDebt(coins){
+  if(fuelDebt<=0||coins<=0)return coins;
+  const cut=Math.min(fuelDebt,coins*DEBT_CUT);
+  fuelDebt-=cut;fuelSpend+=cut;
+  if(fuelDebt<.01)fuelDebt=0;
+  return coins-cut;
+}
 
 function buildStores(){
-  stores={};tankerT=0;tankerSeen=0;fuelSpend=0;wearSeen=0;
+  stores={};tankerT=0;tankerSeen=0;fuelSpend=0;wearSeen=0;fuelDebt=0;
   const kinds=fuelKinds();fuelPlaza=kinds.length>0;
   for(const k of kinds)stores[k]={w:0,cap:storeCap(k)};
   /* a forecourt nobody has opened yet starts with fuel in the ground, so the
@@ -150,8 +163,9 @@ function fuelTick(dt){
       if(price>0&&!dry){const afford=PS.coins/price;if(moved>afford)moved=Math.max(0,afford)}
       if(dry)moved=Math.min(moved,need*8-st.w);
       if(moved<=0)continue;
-      const bill=dry?0:moved*price;
-      PS.coins=Math.max(0,PS.coins-bill);fuelSpend+=bill;
+      const bill=moved*price;
+      if(dry)fuelDebt+=bill;                 /* on the slate, not free */
+      else{PS.coins=Math.max(0,PS.coins-bill);fuelSpend+=bill}
       st.w+=moved;tk.load-=moved;
       if(!SIM)setMoney(false);
       if(!SIM&&Math.random()<.06)fly('coin',tk.x,tk.y,.8,st.x||tk.x,tk.y,.2);
@@ -189,6 +203,14 @@ function fuelSales(sp,sec){
   /* with nobody hired to meet the lorries, the forecourt sells what is in the
      ground and no more; with the hand, deliveries keep it topped up */
   if(!has('fr1'))cars=Math.min(cars,st.w/fuelNeed(sp));
+  /* and with nobody to mend them, each pump runs until it wears out and then
+     stands idle: a night away does not repair itself */
+  if(!has('mech1')){
+    let stations=0;
+    for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations++;
+    const left=wearRate()>0?stations/wearRate():Infinity;
+    cars=Math.min(cars,left);
+  }
   return cars;
 }
 function offlineFuelUse(sec){
@@ -213,8 +235,9 @@ const FUEL_PLAZAS=[
 /* The tanker and the fuel under the forecourt are part of a plaza in progress,
    so they travel with it. Registered rather than written into restoreLive. */
 liveEntity('stores',
-  ()=>Object.fromEntries(Object.keys(stores).map(k=>[k,{w:stores[k].w,cap:stores[k].cap}])),
+  ()=>Object.assign({_debt:fuelDebt},Object.fromEntries(Object.keys(stores).map(k=>[k,{w:stores[k].w,cap:stores[k].cap}]))),
   v=>{const src=(v&&typeof v==='object'&&!Array.isArray(v))?v:{};
+    fuelDebt=Math.max(0,+src._debt||0);
     for(const k in stores){const s=src[k];
       if(s&&typeof s==='object'){
         stores[k].cap=storeCap(k);

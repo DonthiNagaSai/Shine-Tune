@@ -141,7 +141,7 @@ function updShop(sp,dt){
         else depart(c)}}}}
 
 function simBot(){
-  for(const sp of shops){PS.coins+=sp.cash;sp.cash=0}
+  for(const sp of shops){PS.coins+=settleDebt(sp.cash);sp.cash=0}
   let best=null,bc=1e30;
   for(const p of visPads()){const c=p.cost-(PS.pp[p.id]||0);if(c<bc){bc=c;best=p}}
   for(const u of UPG){if(!secOn(u.sec)||lvl(u.id)>=u.n)continue;const c=upCost(u);if(c<bc){bc=c;best=u}}
@@ -174,7 +174,7 @@ function playerUpdate(dt){
   cashT-=dt;
   if(cashT<=0){cashT=.035;for(const sp of shops){if(sp.cash<=0)continue;const c=cashAt(sp);
     if(D(player.x,player.y,c[0],c[1])<1.35){const take=Math.min(sp.cash,Math.max(5*PZ.pm,Math.ceil(sp.cash/10)));
-      sp.cash-=take;PS.coins+=take;setMoney();fly('cash',c[0],c[1],.3,player.x,player.y,.8);sfx('coin')}}}
+      sp.cash-=take;PS.coins+=settleDebt(take);setMoney();fly('cash',c[0],c[1],.3,player.x,player.y,.8);sfx('coin')}}}
   if(player.still>.18)for(const p of visPads()){
     if(D(player.x,player.y,p.x,p.y)<.8){const paid=PS.pp[p.id]||0;if(paid>=p.cost){buyPad(p);break}if(!PS.coins)continue;
       const amt=Math.min(PS.coins,p.cost-paid,Math.max(1,Math.ceil(p.cost*dt/1.1)));

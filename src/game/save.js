@@ -101,7 +101,15 @@ function autonomousRate(sec){
          it twice paid for three cars' worth of the ten the tank gave up. */
       throughput=sec>0?fuelSales(sp,sec)/sec:fuelFlow(sp);
       if(has('fr1'))throughput=Math.min(throughput,unloadRate()/fuelNeed(sp));
-      if(throughput>0)fuelCoins+=throughput*price(sp);
+      /* A forecourt keeps the margin, not the pump price, while the game is
+         shut exactly as it does while it is open. Fuel is only bought if the
+         lorries are still being met; otherwise the tank is drawn down and that
+         fuel was paid for when it arrived. Mending is only paid for if there
+         is somebody to do it. */
+      let per=price(sp);
+      if(has('fr1'))per-=fuelNeed(sp)*fuelBuy();
+      if(has('mech1'))per-=wearRate()*repairFee(sp);
+      if(throughput>0&&per>0)fuelCoins+=throughput*per;
       continue;}
     if(throughput>0){total+=throughput*price(sp);water+=throughput*(S0.w||0)}
   }
