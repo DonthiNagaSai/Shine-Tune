@@ -10,7 +10,7 @@ function enterPlaza(i){
     if(t==='L'){sp.bx=0;sp.by=7.6}
     else if(S0.k==='car'){sp.bx=CARX[ci++];sp.by=CARY}
     else{const g=GSLOT[gorder[gi++]];sp.bx=g[0];sp.by=g[1]}
-    for(let k=0;k<4;k++)sp.st.push({c:null,busy:false,prog:0,run:false});
+    for(let k=0,mx=SHOPS[sp.t].mx||4;k<mx;k++)sp.st.push({c:null,busy:false,prog:0,run:false});
     if(t==='L')lau=sp;
     shops.push(sp)});
   /* washers */

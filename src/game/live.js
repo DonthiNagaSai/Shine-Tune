@@ -116,7 +116,12 @@ const gqSlot=(sp,i)=>[sp.bx-2.0-0.95*i,sp.by-1.3];
 const cqSlot=(sp,i)=>[sp.bx-1.2-3*i,-3.4];
 
 function shopN(sp){if(sp.t==='L')return 1+[1,2,3,4,5].filter(k=>has('w'+k)).length;
-  if(!(sp.first||has('o'+sp.t)))return 0;return 1+[1,2,3].filter(k=>has('s'+sp.t+k)).length}
+  if(!(sp.first||has('o'+sp.t)))return 0;
+  /* mx on the shop says how far it can grow; four unless it says otherwise, so
+     nothing in Shine & Tune changes */
+  const mx=SHOPS[sp.t].mx||4;
+  let n=1;for(let k=1;k<mx;k++)if(has('s'+sp.t+k))n++;
+  return n}
 const depotLive=s=>shops.some(sp=>sp.n&&SHOPS[sp.t].in===s);
 const SRN=()=>Math.min(6,2+depots.length),TRN=()=>Math.min(5,2+shops.filter(x=>SHOPS[x.t].bin).length);
 function recalc(){
@@ -164,7 +169,7 @@ function buildSeq(){
     if(S0.in==='cleanTowel'&&lau)anyTowelShop=true;
     const b=3+7*o;
     if(!sp.first){const p=addAt(sp,0);A('o'+sp.t,b,sp.bx,p[1],'openX',tr(sp.t))}
-    for(let k=0;k<4;k++){
+    for(let k=0,mx=SHOPS[sp.t].mx||4;k<mx;k++){
       if(k>0){const p=addAt(sp,k);A('s'+sp.t+k,b+5*k,p[0],p[1],'stN',[sp.t,k+1])}
       const q=padAt(sp,k);A('h'+sp.t+k,b+5*k+1.5,q[0],q[1],'hireN',tr(sp.t)+' '+(k+1))}}
   if(lau)for(let n=1;n<=3;n++)A('lr'+n,5+8*(n-1),4.0+1.6*(n-1),13.0,'hireN',tr('runL'));

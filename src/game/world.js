@@ -17,7 +17,7 @@ const SHOPS={
  S:{k:'walk',in:'corn',t:3.5,p:13,c:'#c0392b',f:['#f3c7c2','#f9dedb']},
  /* Fuel & Go. fu: [which store, litres a car takes]. A pump is an ordinary
     car bay; only where its supply comes from is new. */
- G:{k:'car',fu:['petrol',9],t:5,p:19,c:'#e8a33d',f:['#f7dcae','#fbead0']}
+ G:{k:'car',fu:['petrol',9],mx:6,t:5,p:19,c:'#e8a33d',f:['#f7dcae','#fbead0']}
 };
 const CARX=[1.5,12,22.5,33],CARY=2.0,CSTEP=2.4;
 const GSLOT=[[14.5,8.6],[25.5,8.6],[1.5,16.2],[12,16.2],[22.5,16.2],[33,16.2]],GSTEP=2.2;
