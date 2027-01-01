@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Debug builds only. Android merges this over the main source set, so the
+     tester build carries its own name and the Play build is untouched. -->
+<resources>
+    <string name="app_name">Motor City Empire — Dev</string>
+    <string name="title_activity_main">Motor City Empire — Dev</string>
+</resources>

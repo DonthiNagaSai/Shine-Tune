@@ -17,6 +17,15 @@ android {
         }
     }
     buildTypes {
+        // The tester build is a separate app: its own package name, its own
+        // name on the home screen, its own save store. It can sit beside the
+        // Play build on one phone without either touching the other's
+        // progress. The release build below is untouched, so what goes to
+        // Play keeps the package name Play knows.
+        debug {
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

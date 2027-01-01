@@ -1320,3 +1320,28 @@ function openFuel(){
    'four pumps still pay for exactly what they burn: '+coins+' for '+used.toFixed(0)+' L');
  console.log('PASS: extra pumps are held to the custom that arrives -',(four/one).toFixed(2)+'x for four pumps');
 }
+
+{
+ /* The replay-tutorial switch was written into every save and never read back,
+    so turning it on lasted until the game was closed. It is a setting, not
+    progress, which is exactly why it went unnoticed: nothing it broke was
+    loud. Both positions have to survive a restart, and the default for a save
+    that predates the switch has to be off rather than undefined. */
+ for(const want of [true,false]){
+   const {t:g}=bootWith(null);
+   g.S.tut=want;
+   const raw=JSON.stringify(g.saveData());
+   assert.equal(JSON.parse(raw).tut,want,'the switch is written out as '+want);
+   const {t:re}=bootWith(raw);
+   assert.equal(re.S.tut,want,'and comes back '+want+' after a restart');
+   /* and survives being written again, so it does not decay over sessions */
+   assert.equal(JSON.parse(JSON.stringify(re.saveData())).tut,want,'and is still '+want+' when saved again');
+ }
+ /* a save from before the switch existed, and junk in its place */
+ for(const [raw,expect] of [['{"v":2,"chapters":{}}',false],['{"v":2,"tut":"yes","chapters":{}}',false],
+                            ['{"v":2,"tut":1,"chapters":{}}',false],['{"v":2,"tut":true,"chapters":{}}',true]]){
+   const {t:g}=bootWith(raw);
+   assert.equal(g.S.tut,expect,'tut from '+raw+' is '+expect);
+ }
+ console.log('PASS: the replay-tutorial switch survives closing and reopening, both ways');
+}
