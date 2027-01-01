@@ -1013,6 +1013,7 @@ function openFuel(){
  /* the delivery: called when low, unloaded only by somebody on the hose */
  const g=openFuel();
  const st=g.getStores();
+ g.getPS().coins=5000;          /* fuel is bought now, so the forecourt needs money */
  g.setTankers([]);st.petrol.w=st.petrol.cap*.2;
  g.player.x=-99;g.player.y=-99;                     /* nowhere near the hose */
  for(let i=0;i<60*40;i++)g.update(.05);
@@ -1033,7 +1034,7 @@ function openFuel(){
  /* the hired hand does the job the player was doing */
  const g=openFuel();
  const st=g.getStores(),ps=g.getPS();
- ps.b['fr1']=1;g.recalc();
+ ps.b['fr1']=1;ps.coins=5000;g.recalc();
  g.setTankers([]);st.petrol.w=st.petrol.cap*.2;
  g.player.x=-99;g.player.y=-99;
  const before=st.petrol.w;
@@ -1344,4 +1345,69 @@ function openFuel(){
    assert.equal(g.S.tut,expect,'tut from '+raw+' is '+expect);
  }
  console.log('PASS: the replay-tutorial switch survives closing and reopening, both ways');
+}
+
+{
+ /* Fuel is bought, not conjured. Revenue used to be pure profit, which is why
+    a forecourt finished in four hours where a Shine & Tune plaza takes five
+    and a half. */
+ const g=openFuel();
+ const ps=g.getPS(),st=g.getStores();
+ ps.coins=20000;ps.b['hG0']=1;ps.b['fr1']=1;g.recalc();
+ const before=ps.coins;
+ st.petrol.w=40;g.setTankers([]);
+ for(let i=0;i<60*90;i++)g.update(.05);
+ assert(st.petrol.w>40,'a delivery arrived and was unloaded, '+Math.round(st.petrol.w)+' L');
+ assert(ps.coins<before,'and the forecourt paid for it: '+before+' -> '+Math.round(ps.coins));
+ /* the supply deal makes each litre cheaper */
+ const paid1=before-ps.coins;
+ const g2=openFuel();
+ const p2=g2.getPS(),s2=g2.getStores();
+ p2.coins=20000;p2.b['hG0']=1;p2.b['fr1']=1;p2.u.supply=5;g2.recalc();
+ const b2=p2.coins;s2.petrol.w=40;g2.setTankers([]);
+ for(let i=0;i<60*90;i++)g2.update(.05);
+ const paid2=b2-p2.coins;
+ assert(paid2<paid1,'a supply deal buys fuel cheaper: '+Math.round(paid1)+' vs '+Math.round(paid2));
+ console.log('PASS: the forecourt buys its fuel, and a supply deal makes it cheaper -',
+   Math.round(paid1),'->',Math.round(paid2));
+}
+{
+ /* Pumps wear out, stop, and need paying for. */
+ const g=openFuel();
+ const ps=g.getPS(),sp=g.getShops()[0];
+ ps.coins=50000;ps.b['hG0']=1;ps.b['fr1']=1;g.recalc();
+ g.getStores().petrol.w=g.getStores().petrol.cap;
+ let broke=false;
+ for(let i=0;i<60*60*4&&!broke;i++){g.update(.05);if(sp.st[0].broke)broke=true}
+ assert(broke,'a pump wears out with use');
+ /* nobody attending: it stays shut */
+ g.player.x=-99;g.player.y=-99;
+ for(let i=0;i<60*20;i++)g.update(.05);
+ assert(sp.st[0].broke,'and stays shut while nobody sees to it');
+ /* the engineer puts it right, for a fee */
+ ps.b['mech1']=1;g.recalc();
+ const before=ps.coins;
+ for(let i=0;i<60*20;i++)g.update(.05);
+ assert(!sp.st[0].broke,'the engineer opens it again');
+ assert(ps.coins<before,'and the repair was paid for');
+ /* it starts fresh, then naturally wears again as it serves: what matters is
+    that the repair reset it rather than leaving it on the brink */
+ assert(sp.st[0].wear<.5,'a repaired pump starts fresh, wear now '+sp.st[0].wear.toFixed(2));
+ console.log('PASS: pumps wear out, stop, and are repaired for a fee');
+}
+{
+ /* A forecourt with no fuel and no money cannot sell to earn the money to buy
+    fuel to sell. The supplier extends credit rather than leave a dead plaza. */
+ const g=openFuel();
+ const ps=g.getPS(),st=g.getStores();
+ ps.b['hG0']=1;ps.b['fr1']=1;g.recalc();
+ ps.coins=0;st.petrol.w=0;g.getShops()[0].cash=0;g.setTankers([]);
+ for(let i=0;i<60*120;i++)g.update(.05);
+ assert(st.petrol.w>0,'the supplier drops off enough to restart, got '+Math.round(st.petrol.w)+' L');
+ const sp=g.getShops()[0];
+ /* and once there is fuel in the ground it can trade its way back */
+ let earned=0;
+ for(let i=0;i<60*600&&!earned;i++){g.update(.05);earned=sp.cash+ps.coins}
+ assert(earned>0,'and the forecourt can earn again, till '+Math.round(sp.cash)+' wallet '+Math.round(ps.coins)+' fuel '+Math.round(st.petrol.w));
+ console.log('PASS: a broke and dry forecourt is restarted on credit, not left dead');
 }

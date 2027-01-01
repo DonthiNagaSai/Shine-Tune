@@ -156,6 +156,7 @@ function recalc(){
      they never saw, and the deliveries unloaded themselves. He has no errands
      to run, so he waits by the hose, which is where the job is. */
   if(has('fr1')&&isFuelPlaza())want.push(['fr1','fr',HOSE[0],HOSE[1]]);
+  if(has('mech1')&&isFuelPlaza())want.push(['mech1','mech',HOSE[0]+2.6,HOSE[1]]);
   if(SIM)want.push(['ghost','all',player.x,player.y]);
   for(const w of want)if(!staff.some(s=>s.id===w[0]))
     staff.push({id:w[0],type:w[1],x:w[2],y:w[3],hx:w[2],hy:w[3],col:STAFFCOL[w[1]]||'#ff6f59',stack:[],st:'idle',wait:rnd(0,.4),skin:pick(SKIN),wt:0,dropT:0,stuck:0,job:null});
@@ -174,7 +175,8 @@ function buildSeq(){
       const q=padAt(sp,k);A('h'+sp.t+k,b+5*k+1.5,q[0],q[1],'hireN',tr(sp.t)+' '+(k+1))}}
   if(lau)for(let n=1;n<=3;n++)A('lr'+n,5+8*(n-1),4.0+1.6*(n-1),13.0,'hireN',tr('runL'));
   if(anyTowelShop)for(let n=1;n<=TRN();n++)A('tr'+n,7+6*(n-1),8.8+1.35*(n-1),13.0,'hireN',tr('runT'));
-  if(isFuelPlaza())A('fr1',6,HOSE[0],HOSE[1],'hireN',tr('runF'));
+  if(isFuelPlaza()){A('fr1',6,HOSE[0],HOSE[1],'hireN',tr('runF'));
+    A('mech1',9,HOSE[0]+2.6,HOSE[1],'hireN',tr('runM'));}
   if(anyDepot)for(let n=1;n<=SRN();n++)A('sr'+n,8+5.5*(n-1),lau?15.6+1.35*(n-1):2.0+1.8*(n-1),lau?13.0:20.2,'hireN',tr('runS'));
   it.sort((a,b)=>a.t-b.t);
   const last=S.cur===PLZ.length-1;
@@ -194,7 +196,8 @@ function buildUpg(){
   if(depots.length||lau)u.push({id:'sspeed',sec:'staff',n:4,base:150,r:3},{id:'scarry',sec:'staff',n:4,base:200,r:3});
   if(shops.some(s=>SHOPS[s.t].w||s.t==='L'))u.push({id:'tank',sec:'water',n:4,base:120,r:2.8},{id:'pump',sec:'water',n:6,base:90,r:2.5});
   /* bigger tanks under the forecourt, and a faster hose */
-  if(isFuelPlaza())u.push({id:'store',sec:'fuel',n:4,base:140,r:2.8},{id:'flow',sec:'fuel',n:4,base:110,r:2.6});
+  if(isFuelPlaza())u.push({id:'store',sec:'fuel',n:4,base:140,r:2.8},{id:'flow',sec:'fuel',n:4,base:110,r:2.6},
+    {id:'supply',sec:'fuel',n:5,base:260,r:2.9},{id:'service',sec:'fuel',n:4,base:180,r:2.7});
   for(const sp of shops){const p=SHOPS[sp.t].p;
     if(sp.t==='L')u.push({id:'Lload',sec:'L',n:4,base:80,r:3.2},{id:'Lwspeed',sec:'L',n:4,base:90,r:3},{id:'Lprice',sec:'L',n:6,base:70,r:2.9});
     else u.push({id:sp.t+'speed',sec:sp.t,n:4,base:6*p,r:3},{id:sp.t+'price',sec:sp.t,n:6,base:4.5*p,r:2.9})}

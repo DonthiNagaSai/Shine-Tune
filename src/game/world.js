@@ -57,5 +57,5 @@ const SKIN=['#f2c9a0','#d9a273','#b97a4e','#8d5a3b','#f7d7b5'];
 const SHIRT=['#e4572e','#7b6cf6','#17bebb','#ffc914','#76b041','#ef6f9b','#5b8def','#f08a4b'];
 const CARCOL=['#e4572e','#5b8def','#ffc914','#76b041','#ef6f9b','#8e7dbe','#f4f1de'];
 const DOGCOL=['#c68b59','#f1e3c8','#6b4a35','#d9d9d9','#e0a458'];
-const STAFFCOL={lr:'#17bebb',tr:'#ef6f9b',sr:'#ffc914',fr:'#e8a33d'};
+const STAFFCOL={lr:'#17bebb',tr:'#ef6f9b',sr:'#ffc914',fr:'#e8a33d',mech:'#8e9bb3'};
 

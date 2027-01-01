@@ -11,6 +11,50 @@
 /* Underground storage, per fuel kind, for the plaza now open. */
 let stores={},tankerT=0,tankerSeen=0;
 const STORE_BASE={petrol:260,diesel:220};
+/* What the forecourt pays the supplier for a litre, against the 2.11 it sells
+   for. A station earns a margin on fuel, not the whole pump price: without
+   this every litre was free and the plaza was pure profit, which is why it
+   finished so much faster than a Shine & Tune plaza. A supply deal brings the
+   price down, which is the first real business decision on the forecourt. */
+const FUEL_BUY=1.32;
+const fuelBuyAt=l=>FUEL_BUY*(1-.09*l);
+const fuelBuy=()=>fuelBuyAt(lvl('supply'));
+let fuelSpend=0;   /* what this plaza has paid the supplier, for the books */
+/* Pumps wear out. A worn pump stops until somebody puts it right, which costs
+   money and takes a moment, so a busy forecourt has something to look after
+   besides its queue. Servicing slows the wear; the engineer sees to it
+   without the player walking over. */
+const WEAR_PER_CAR=.016;
+const wearRate=()=>WEAR_PER_CAR*(1-.16*lvl('service'));
+const repairFee=sp=>Math.round(price(sp)*2.4);
+const REPAIR_S=3.5;
+function wearOn(sp,st){
+  if(!SHOPS[sp.t].fu)return;
+  st.wear=(st.wear||0)+wearRate();
+  if(st.wear>=1){st.wear=1;st.broke=true;st.fix=0;
+    if(!SIM&&!wearSeen){wearSeen=1;toast(tr('f_broke'))}}
+}
+let wearSeen=0;
+/* Returns true when the pump is out of action this frame. */
+function broken(sp,k,st,f,dt){
+  if(!st.broke)return false;
+  /* An attendant pumps petrol; they do not mend the pump. Either the engineer
+     sees to it or the player walks over, which is what makes hiring the
+     engineer worth the money once there are pumps across the forecourt. */
+  const pd=padAt(sp,k);
+  const hand=has('mech1')?1:sf(false,pd[0],pd[1],'fix'+sp.t+k);
+  if(hand>0){
+    st.fix=(st.fix||0)+dt*hand;
+    if(st.fix>=REPAIR_S){
+      const fee=repairFee(sp);
+      if(PS.coins>=fee){PS.coins-=fee;if(!SIM)setMoney(false);
+        st.broke=false;st.wear=0;st.fix=0;
+        if(!SIM)burst(stX(sp,k),stY(sp),'#9fe6a0');}
+      else st.fix=REPAIR_S;   /* waiting on the money */
+    }
+  }
+  return true;
+}
 const storeCapAt=(k,l)=>Math.round((STORE_BASE[k]||260)*(1+.8*l));
 const storeCap=k=>storeCapAt(k,lvl('store'));
 const unloadRateAt=l=>22*(1+.35*l);
@@ -47,7 +91,7 @@ function mayPump(sp){const st=storeOf(sp);return!!st&&st.w>=fuelNeed(sp)}
 function takeFuel(sp){const st=storeOf(sp);if(st)st.w=Math.max(0,st.w-fuelNeed(sp))}
 
 function buildStores(){
-  stores={};tankerT=0;tankerSeen=0;
+  stores={};tankerT=0;tankerSeen=0;fuelSpend=0;wearSeen=0;
   const kinds=fuelKinds();fuelPlaza=kinds.length>0;
   for(const k of kinds)stores[k]={w:0,cap:storeCap(k)};
   /* a forecourt nobody has opened yet starts with fuel in the ground, so the
@@ -61,6 +105,8 @@ function syncStores(){if(!fuelPlaza)return;
   for(const k in stores){stores[k].cap=storeCap(k);stores[k].w=Math.min(stores[k].w,stores[k].cap)}}
 const restoreStores=syncStores;
 
+/* the first shop that draws on a kind, for working out a car's measure */
+const sp0=tk=>shops.find(s=>{const f=SHOPS[s.t].fu;return f&&f[0]===tk.to})||shops[0];
 const lowestStore=()=>{let id=null,worst=2;
   for(const k in stores){const r=stores[k].cap?stores[k].w/stores[k].cap:1;if(r<worst){worst=r;id=k}}
   return id};
@@ -89,8 +135,25 @@ function fuelTick(dt){
          hired to do it - the same bargain every other job in the game makes */
       const f=sf(has('fr1'),HOSE[0],HOSE[1],'fr1');
       if(f<=0)continue;
-      const moved=Math.min(unloadRate()*f*dt,tk.load,st.cap-st.w);
+      let moved=Math.min(unloadRate()*f*dt,tk.load,st.cap-st.w);
+      /* paid for by the litre as it is pumped in. Never more than there is in
+         the till: a forecourt that cannot pay takes what it can afford rather
+         than going into debt or stalling the delivery for ever. */
+      const price=fuelBuy();
+      /* A forecourt with nothing in the ground and nothing in the till cannot
+         sell to earn the money to buy fuel to sell. The supplier drops off
+         enough to restart on credit rather than leave the plaza dead. */
+      /* Enough to serve a few cars, not just enough to stop being empty:
+         a litre in the ground is no use when a car takes nine. */
+      const need=fuelNeed(sp0(tk))||9;
+      const dry=PS.coins<price*need*2&&st.w<need*8;
+      if(price>0&&!dry){const afford=PS.coins/price;if(moved>afford)moved=Math.max(0,afford)}
+      if(dry)moved=Math.min(moved,need*8-st.w);
+      if(moved<=0)continue;
+      const bill=dry?0:moved*price;
+      PS.coins=Math.max(0,PS.coins-bill);fuelSpend+=bill;
       st.w+=moved;tk.load-=moved;
+      if(!SIM)setMoney(false);
       if(!SIM&&Math.random()<.06)fly('coin',tk.x,tk.y,.8,st.x||tk.x,tk.y,.2);
     }else{
       tk.x+=TANKER_SPEED*dt;

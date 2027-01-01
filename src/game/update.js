@@ -23,7 +23,7 @@ function drive(c,pts,sp,dt){if(!pts||!pts.length)return true;
   c.x+=(p[0]-c.x)/d*sp*dt;c.y+=(p[1]-c.y)/d*sp*dt;return false}return true}
 
 function update(dt){
-  PS.time+=dt;gameT+=dt;stockWarn=null;waterWarn=null;binWarn=null;
+  PS.time+=dt;gameT+=dt;stockWarn=null;fixWarn=null;waterWarn=null;binWarn=null;
   objT=(objT||0)+dt;if(objT>=1){objT=0;checkObjectives()}
   if(SIM){let n=0;for(const sp of shops){if(sp.t==='L'){if(!has('cash')&&sp.q.length&&sp.q[0].arr)n++;continue}
       for(let k=0;k<sp.n;k++)if(!has('h'+sp.t+k)&&sp.st[k].c&&sp.st[k].c.arr)n++}
@@ -114,6 +114,7 @@ function updShop(sp,dt){
       else c.inT=0;
       if(!c.arr){c.wt+=dt;continue}}
     const hired=has('h'+sp.t+k),pd=padAt(sp,k),f=sf(hired,pd[0],pd[1],'h'+sp.t+k);
+    if(S0.fu&&broken(sp,k,st,f,dt)){if(!fixWarn)fixWarn=sp;continue}
     if(!st.busy){
       if(S0.in&&!piles['rack'+sp.o].length){if(!stockWarn)stockWarn=sp;continue}
       if(S0.fu&&!mayPump(sp)){if(!stockWarn)stockWarn=sp;continue}
@@ -121,6 +122,7 @@ function updShop(sp,dt){
       if(f<=0)continue;
       if(S0.in)piles['rack'+sp.o].pop();if(S0.fu)takeFuel(sp);if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
       st.busy=true;st.prog=0;
+      if(S0.fu)wearOn(sp,st);
       if(c.pet){c.pet.st='table';c.pet.sp=sp;c.pet.k=k}
       st.run=!SIM&&!hired&&!!c.pet&&Math.random()<.22;
       if(sp.t==='C')sfx('whoosh')}
