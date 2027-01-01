@@ -198,6 +198,7 @@ function buildUpg(){
   /* bigger tanks under the forecourt, and a faster hose */
   if(isFuelPlaza())u.push({id:'store',sec:'fuel',n:4,base:140,r:2.8},{id:'flow',sec:'fuel',n:4,base:110,r:2.6},
     {id:'supply',sec:'fuel',n:5,base:260,r:2.9},{id:'service',sec:'fuel',n:4,base:180,r:2.7});
+  if(needsPower())u.push({id:'grid',sec:'fuel',n:5,base:320,r:2.85});
   for(const sp of shops){const p=SHOPS[sp.t].p;
     if(sp.t==='L')u.push({id:'Lload',sec:'L',n:4,base:80,r:3.2},{id:'Lwspeed',sec:'L',n:4,base:90,r:3},{id:'Lprice',sec:'L',n:6,base:70,r:2.9});
     else u.push({id:sp.t+'speed',sec:sp.t,n:4,base:6*p,r:3},{id:sp.t+'price',sec:sp.t,n:6,base:4.5*p,r:2.9})}

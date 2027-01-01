@@ -17,7 +17,15 @@ const SHOPS={
  S:{k:'walk',in:'corn',t:3.5,p:13,c:'#c0392b',f:['#f3c7c2','#f9dedb']},
  /* Fuel & Go. fu: [which store, litres a car takes]. A pump is an ordinary
     car bay; only where its supply comes from is new. */
- G:{k:'car',fu:['petrol',9],mx:6,t:5,p:19,c:'#e8a33d',f:['#f7dcae','#fbead0']}
+ G:{k:'car',fu:['petrol',9],mx:6,t:5,p:19,c:'#e8a33d',f:['#f7dcae','#fbead0']},
+ /* Diesel: vans and lorries, so a longer fill and a bigger bill. */
+ I:{k:'car',fu:['diesel',16],mx:5,t:6.4,p:31,c:'#6f8ea6',f:['#ccdae6','#e4edf4']},
+ /* The shop: stock on the shelves, a supplier to keep it coming, somebody on
+    the till. The plaza already knows how to run all three. */
+ Z:{k:'walk',in:'goods',mx:4,t:3.2,p:26,c:'#4f9d69',f:['#bfe3cc','#dbf0e3']},
+ /* Charging: a long stay on the forecourt, paid by the minute, drawing on a
+    supply that recovers on its own rather than arriving by lorry. */
+ E:{k:'car',pw:34,mx:5,t:15,p:78,c:'#3fa7a0',f:['#bfe5e2','#dcf1ef']}
 };
 const CARX=[1.5,12,22.5,33],CARY=2.0,CSTEP=2.4;
 const GSLOT=[[14.5,8.6],[25.5,8.6],[1.5,16.2],[12,16.2],[22.5,16.2],[33,16.2]],GSTEP=2.2;

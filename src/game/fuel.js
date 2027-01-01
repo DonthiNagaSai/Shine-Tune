@@ -8,6 +8,21 @@
    A shop joins in by carrying `fu` in SHOPS: which store it draws from, and how
    much a customer takes. */
 
+/* The grid. Electricity is the one supply nobody delivers: it trickles back
+   on its own, so a forecourt full of chargers is held up by how fast the
+   supply recovers rather than by when the next lorry turns up. Upgrading the
+   connection raises both what it holds and how fast it refills. */
+let power={w:0,cap:0};
+const gridCapAt=l=>Math.round(180*(1+.7*l));
+const gridRateAt=l=>6.5*(1+.42*l);
+const gridCap=()=>gridCapAt(lvl('grid'));
+const gridRate=()=>gridRateAt(lvl('grid'));
+const needsPower=()=>shops.some(s=>s.n&&SHOPS[s.t].pw);
+const powerNeed=sp=>SHOPS[sp.t].pw||0;
+const mayCharge=sp=>power.w>=powerNeed(sp);
+function takePower(sp){power.w=Math.max(0,power.w-powerNeed(sp))}
+function gridTick(dt){if(!power.cap)return;power.w=Math.min(power.cap,power.w+gridRate()*dt)}
+
 /* Underground storage, per fuel kind, for the plaza now open. */
 let stores={},tankerT=0,tankerSeen=0;
 const STORE_BASE={petrol:260,diesel:220};
@@ -16,9 +31,11 @@ const STORE_BASE={petrol:260,diesel:220};
    this every litre was free and the plaza was pure profit, which is why it
    finished so much faster than a Shine & Tune plaza. A supply deal brings the
    price down, which is the first real business decision on the forecourt. */
-const FUEL_BUY=1.32;
-const fuelBuyAt=l=>FUEL_BUY*(1-.09*l);
-const fuelBuy=()=>fuelBuyAt(lvl('supply'));
+/* Diesel turns over more litres at a thinner margin, which is both true of
+   the trade and what stops a second pump simply doubling the takings. */
+const FUEL_BUY={petrol:1.32,diesel:1.58};
+const fuelBuyAt=(k,l)=>(FUEL_BUY[k]||1.32)*(1-.09*l);
+const fuelBuy=k=>fuelBuyAt(k,lvl('supply'));
 let fuelSpend=0;   /* what this plaza has paid the supplier, for the books */
 /* Fuel dropped off when the forecourt could not pay is lent, not given. The
    debt comes off what the pumps take until it is settled, so running the till
@@ -73,7 +90,7 @@ const TANKER_GAP=26,TANKER_LOW=.6;
    between deliveries stayed around two and a half minutes however much was
    bought: every new pump burned fuel as fast as the new tank could hold it,
    and the forecourt never stopped being interrupted. */
-const tankerLoad=()=>{let cap=0;for(const k in stores)cap=Math.max(cap,stores[k].cap);
+const tankerLoad=k=>{const cap=(stores[k]&&stores[k].cap)||260;
   return Math.round(Math.max(120,cap*.82))};
 const TANKER_IN=[-5.5,5.4],TANKER_BAY=[1.4,5.4],TANKER_OUT=[44,5.4],TANKER_SPEED=5.2;
 /* Where somebody stands to work the hose. Beside the parked tanker, clear of
@@ -105,6 +122,8 @@ function settleDebt(coins){
 
 function buildStores(){
   stores={};tankerT=0;tankerSeen=0;fuelSpend=0;wearSeen=0;fuelDebt=0;
+  power={w:0,cap:0};
+  if(shops.some(s=>SHOPS[s.t].pw)){power.cap=gridCap();power.w=power.cap}
   const kinds=fuelKinds();fuelPlaza=kinds.length>0;
   for(const k of kinds)stores[k]={w:0,cap:storeCap(k)};
   /* a forecourt nobody has opened yet starts with fuel in the ground, so the
@@ -114,7 +133,9 @@ function buildStores(){
 /* An upgrade to the tanks has to reach the tanks that are already there. Called
    from recalc, so buying one takes effect where the player is standing rather
    than the next time the plaza is opened. */
-function syncStores(){if(!fuelPlaza)return;
+function syncStores(){
+  if(power.cap){power.cap=gridCap();power.w=Math.min(power.w,power.cap)}
+  if(!fuelPlaza)return;
   for(const k in stores){stores[k].cap=storeCap(k);stores[k].w=Math.min(stores[k].w,stores[k].cap)}}
 const restoreStores=syncStores;
 
@@ -123,15 +144,28 @@ const sp0=tk=>shops.find(s=>{const f=SHOPS[s.t].fu;return f&&f[0]===tk.to})||sho
 const lowestStore=()=>{let id=null,worst=2;
   for(const k in stores){const r=stores[k].cap?stores[k].w/stores[k].cap:1;if(r<worst){worst=r;id=k}}
   return id};
-const storeLow=()=>{for(const k in stores)if(stores[k].cap&&stores[k].w<stores[k].cap*TANKER_LOW)return true;return false};
+/* A lorry carries one kind, so each fuel is called for on its own: a forecourt
+   out of diesel is not helped by a tanker of petrol. One lorry per kind at a
+   time, and the bay takes them in turn. */
+const comingFor=k=>tankers.some(t=>t.to===k);
+const wantsFuel=k=>stores[k]&&stores[k].cap&&stores[k].w<stores[k].cap*TANKER_LOW;
+const nextKind=()=>{let id=null,worst=2;
+  for(const k in stores){if(comingFor(k)||!wantsFuel(k))continue;
+    const r=stores[k].w/stores[k].cap;if(r<worst){worst=r;id=k}}
+  return id};
 
 function fuelTick(dt){
+  gridTick(dt);
   if(!isFuelPlaza())return;
   tankerT+=dt;
   /* A lorry is sent for when the tanks run down, not on a clock, so a plaza
      that is barely selling is not buried in deliveries it cannot use. */
-  if(!tankers.length&&storeLow()&&tankerT>TANKER_GAP){
-    tankerT=0;tankers.push({x:TANKER_IN[0],y:TANKER_IN[1],st:'in',t:0,load:tankerLoad(),to:lowestStore()});
+  const want=nextKind();
+  if(want&&tankers.length<2&&tankerT>TANKER_GAP){
+    tankerT=0;
+    /* queue behind any lorry already at the bay */
+    const y=TANKER_IN[1]+tankers.length*2.4;
+    tankers.push({x:TANKER_IN[0],y,st:'in',t:0,load:tankerLoad(want),to:want,bay:tankers.length});
   }
   for(let i=tankers.length-1;i>=0;i--){
     const tk=tankers[i];
@@ -146,13 +180,13 @@ function fuelTick(dt){
       if(!st||tk.load<=0||st.w>=st.cap){tk.st='out';continue}
       /* somebody has to work the hose: the player standing there, or the hand
          hired to do it - the same bargain every other job in the game makes */
-      const f=sf(has('fr1'),HOSE[0],HOSE[1],'fr1');
+      const f=sf(has('fr1'),HOSE[0],tk.y+1.9,'fr1');
       if(f<=0)continue;
       let moved=Math.min(unloadRate()*f*dt,tk.load,st.cap-st.w);
       /* paid for by the litre as it is pumped in. Never more than there is in
          the till: a forecourt that cannot pay takes what it can afford rather
          than going into debt or stalling the delivery for ever. */
-      const price=fuelBuy();
+      const price=fuelBuy(tk.to);
       /* A forecourt with nothing in the ground and nothing in the till cannot
          sell to earn the money to buy fuel to sell. The supplier drops off
          enough to restart on credit rather than leave the plaza dead. */
@@ -229,7 +263,18 @@ function offlineFuelUse(sec){
    Only the first is built. The remaining four are the next piece of work, and
    the shape of this one is what the rest are judged against. */
 const FUEL_PLAZAS=[
-  {shops:['G'],pm:1,g:.9,m:13.0,nm:'fp0',pal:['#cdd3dc','#eceff3','#d8dde4','#53657a','#6f839b']}
+  {shops:['G'],pm:1,g:.9,m:13.0,nm:'fp0',pal:['#cdd3dc','#eceff3','#d8dde4','#53657a','#6f839b']},
+  /* Diesel joins the forecourt: a second tank under the ground, its own
+     lorries, and a queue that empties at its own pace. */
+  {shops:['G','I'],pm:5,g:.9,m:24.0,nm:'fp1',pal:['#c6cfd6','#e9eef1','#d3dae0','#4c6374','#688298']},
+  /* A shop on the forecourt, stocked by its own supplier, living off the
+     drivers who have just filled up. */
+  {shops:['G','I','Z'],pm:25,g:.9,m:31.0,nm:'fp2',pal:['#cdd7cb','#edf2ea','#dae2d6','#4f6b54','#6b8d70']},
+  /* Chargers, and a grid that refills itself. */
+  {shops:['G','I','E','Z'],pm:120,g:.9,m:34.2,nm:'fp3',pal:['#c6d6d6','#e8f1f1','#d2e0e0','#3f6b68','#5c908c']},
+  /* The last one: everything the chapter has taught, at the scale it has
+     been building towards, with six of every pump. */
+  {shops:['G','I','E','Z'],pm:600,g:.9,m:38.0,nm:'fp4',pal:['#d8cfc2','#f3ece0','#e4dacb','#6b5640','#8d755a']}
 ];
 
 /* The tanker and the fuel under the forecourt are part of a plaza in progress,
@@ -243,3 +288,16 @@ liveEntity('stores',
         stores[k].cap=storeCap(k);
         stores[k].w=Math.max(0,Math.min(stores[k].cap,+s.w||0));
       }}});
+
+/* ---- the shop feeds off the pumps ----
+   A share of the drivers who fill up walk into the shop afterwards. The plaza
+   already moves a served customer on to a second shop, but only ever a walk-in:
+   a car leaves as a car. So the driver arrives at the shop as a customer of
+   their own, which is the reason a forecourt keeps a shop at all. */
+const CALL_IN=.38;
+function shopCallIn(){
+  const shop=shops.find(s=>s.t==='Z'&&s.n);
+  if(!shop||shop.q.length>=5)return;
+  if(Math.random()>=CALL_IN)return;
+  shop.q.push(mkCust(shop));
+}

@@ -107,7 +107,7 @@ function autonomousRate(sec){
          fuel was paid for when it arrived. Mending is only paid for if there
          is somebody to do it. */
       let per=price(sp);
-      if(has('fr1'))per-=fuelNeed(sp)*fuelBuy();
+      if(has('fr1'))per-=fuelNeed(sp)*fuelBuy(SHOPS[sp.t].fu[0]);
       if(has('mech1'))per-=wearRate()*repairFee(sp);
       if(throughput>0&&per>0)fuelCoins+=throughput*per;
       continue;}

@@ -118,9 +118,10 @@ function updShop(sp,dt){
     if(!st.busy){
       if(S0.in&&!piles['rack'+sp.o].length){if(!stockWarn)stockWarn=sp;continue}
       if(S0.fu&&!mayPump(sp)){if(!stockWarn)stockWarn=sp;continue}
+      if(S0.pw&&!mayCharge(sp)){if(!stockWarn)stockWarn=sp;continue}
       if(S0.w&&!mayDraw(sp.t,S0.w)){tank.dryT=1.5;if(!waterWarn)waterWarn=sp;continue}
       if(f<=0)continue;
-      if(S0.in)piles['rack'+sp.o].pop();if(S0.fu)takeFuel(sp);if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
+      if(S0.in)piles['rack'+sp.o].pop();if(S0.fu)takeFuel(sp);if(S0.pw)takePower(sp);if(S0.w){tank.w-=S0.w;tookWater(sp.t)}
       st.busy=true;st.prog=0;
       if(S0.fu)wearOn(sp,st);
       if(c.pet){c.pet.st='table';c.pet.sp=sp;c.pet.k=k}
@@ -136,6 +137,9 @@ function updShop(sp,dt){
           if(bd&&bd.cap!==undefined&&piles[bk].length>=bd.cap){if(!binWarn)binWarn=sp}
           piles[bk].push(S0.bin)}
         pay(sp,price(sp)*(c.combo?1.5:1),c);st.busy=false;st.prog=0;st.c=null;
+        /* a driver who has just filled up often goes in for something: the
+           shop lives off the pumps, which is why a forecourt has one */
+        if(S0.fu)shopCallIn(c);
         if(c.pet)c.pet.st='follow';
         if(c.car){c.clean=true;c.seg=0;c.path=[[stX(sp,k),-3.4],[PB.x1+12,-3.4]];outs.push(c)}
         else depart(c)}}}}

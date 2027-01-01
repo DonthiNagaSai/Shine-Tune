@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -1125,7 +1125,8 @@ function openFuel(){
  assert.equal(JSON.parse(raw).chap,'fuel','the save names the open chapter');
  const {t:re}=bootWith(raw);
  assert.equal(re.S.chap,'fuel','it reopens in the same chapter');
- assert.equal(re.getPLZ().length,1,'with that chapter\'s plazas, not the laundry\'s six');
+ assert.equal(re.getPLZ().length,re.FUEL_PLAZAS.length,"with that chapter's plazas, not the laundry's six");
+ assert(re.getPLZ().length<6,'and not Shine & Tune\'s six');
  assert.equal(re.getShops().map(s=>s.t).join(','),'G','and its pumps on the forecourt');
  assert.equal(re.getPS().coins,777,'and its own money');
  assert(re.isFuelPlaza(),'it knows it is a forecourt');
@@ -1133,7 +1134,7 @@ function openFuel(){
  /* and saving from the reopened game does not corrupt either chapter */
  const again=re.saveData();
  assert.equal(again.chapters.shine.pl.length,6,'Shine & Tune still has six plazas');
- assert.equal(again.chapters.fuel.pl.length,1,'and the forecourt still has one');
+ assert.equal(again.chapters.fuel.pl.length,re.FUEL_PLAZAS.length,'and the forecourt keeps its own');
  assert.equal(again.chapters.shine.pl[0].coins,123456,'with the laundry money where it was');
  console.log('PASS: reopening inside Fuel & Go loads the forecourt, not the laundry');
 }
@@ -1495,4 +1496,89 @@ function openFuel(){
  assert.doesNotThrow(()=>{for(let i=0;i<60*120;i++)g.update(.05)},'and plays on');
  assert(sp.cash>0,'earning again');
  console.log('PASS: a Chapter 2 save from before fuel costs and wear opens safely');
+}
+
+/* ---- the rest of Fuel & Go ---- */
+function openPlaza(i){
+  const {t:g}=bootWith(null);
+  g.S.pl.forEach(p=>{p.done=true});g.S.maxP=g.getPLZ().length-1;
+  assert.equal(g.enterChapter('fuel'),true);
+  g.S.maxP=g.FUEL_PLAZAS.length-1;
+  g.enterPlaza(i);
+  return g;
+}
+{
+ /* Every plaza of the chapter builds, runs and saves. */
+ for(let i=0;i<5;i++){
+   const g=openPlaza(i);
+   const shops=g.getShops();
+   assert(shops.length,'plaza '+(i+1)+' has shops');
+   const ps=g.getPS();ps.coins=1e9;
+   for(const sp of shops)ps.b['o'+sp.t]=1;g.recalc();
+   for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+   ps.b['fr1']=1;ps.b['mech1']=1;g.recalc();
+   assert.doesNotThrow(()=>{for(let n=0;n<60*90;n++)g.update(.05)},'plaza '+(i+1)+' plays');
+   const live=g.liveState();
+   assert(live,'plaza '+(i+1)+' writes a live state');
+   assert.equal(g.restoreLive(JSON.parse(JSON.stringify(live))),true,'plaza '+(i+1)+' restores');
+ }
+ console.log('PASS: all five forecourts build, run and survive a save');
+}
+{
+ /* Two fuels, two tanks, two sets of lorries: being out of diesel is not
+    helped by a tanker of petrol. */
+ const g=openPlaza(1);
+ const st=g.getStores();
+ assert(st.petrol&&st.diesel,'petrol and diesel have their own tanks');
+ const ps=g.getPS();ps.coins=1e6;
+ for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+ for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+ ps.b['fr1']=1;g.recalc();
+ /* run the diesel dry and leave petrol full */
+ st.diesel.w=0;st.petrol.w=st.petrol.cap;g.setTankers([]);
+ let sawDiesel=false;
+ for(let i=0;i<60*120;i++){g.update(.05);
+   if(g.getTankers().some(t=>t.to==='diesel'))sawDiesel=true}
+ assert(sawDiesel,'a lorry is sent for the fuel that ran out, not the one that did not');
+ assert(st.diesel.w>0,'and the diesel tank is filled, got '+Math.round(st.diesel.w));
+ console.log('PASS: each fuel is tanked and delivered on its own');
+}
+{
+ /* The shop lives off the pumps. */
+ const g=openPlaza(2);
+ const shops=g.getShops();
+ const shop=shops.find(s=>s.t==='Z');
+ assert(shop,'plaza 3 has a shop');
+ const ps=g.getPS();ps.coins=1e7;
+ for(const sp of shops)ps.b['o'+sp.t]=1;
+ g.recalc();
+ for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+ ps.b['fr1']=1;ps.b['mech1']=1;for(let n=1;n<=3;n++)ps.b['sr'+n]=1;
+ g.recalc();
+ const before=shop.cash;
+ for(let i=0;i<60*240;i++)g.update(.05);
+ assert(shop.cash>before||shop.q.length>0,'drivers walk into the shop after filling up');
+ console.log('PASS: the shop on the forecourt is fed by the pumps');
+}
+{
+ /* Electricity is the supply nobody delivers. */
+ const g=openPlaza(3);
+ const ev=g.getShops().find(s=>s.t==='E');
+ assert(ev,'plaza 4 has chargers');
+ assert(g.power().cap>0,'and a grid connection');
+ const ps=g.getPS();ps.coins=1e7;
+ for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+ for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+ g.recalc();
+ /* drain it: chargers stop until the grid catches up, and no lorry comes */
+ g.power().w=0;
+ const tankers0=g.getTankers().length;
+ for(let i=0;i<60*4;i++)g.update(.05);
+ assert(g.power().w>0,'the grid builds back up on its own, got '+g.power().w.toFixed(0));
+ assert(!g.getTankers().some(t=>t.to==='power'),'and nobody delivers electricity');
+ /* a better connection holds more and recovers faster */
+ const cap0=g.power().cap;
+ ps.u.grid=4;g.recalc();
+ assert(g.power().cap>cap0,'upgrading the connection holds more: '+cap0+' -> '+g.power().cap);
+ console.log('PASS: the grid runs down, recovers on its own, and upgrades');
 }
