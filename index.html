@@ -30,7 +30,8 @@ img{max-width:100%}
   color-scheme:light;
 }
 html,body{height:100%}
-body{background:var(--grass);color:var(--cream);font-family:var(--display);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#011e3f;transition:background .18s linear;color:var(--cream);font-family:var(--display);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body.painted{background:var(--grass)}
 [hidden]{display:none!important}
 #wrap{position:relative;height:100%;width:100%;overflow:hidden}
 #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -2384,6 +2385,7 @@ function draw(dt=.033){
     ctx.fillStyle='rgba(255,245,225,'+(.5+.35*joyThrottle(m)).toFixed(3)+')';ctx.fill()}
 }
 
+let painted=false;
 /* ---------- shell ---------- */
 function resize(){const r=cv.getBoundingClientRect();if(r.width<=0||r.height<=0)return;DPR=Math.min(window.devicePixelRatio||1,DCAP);W=r.width;H=r.height;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
@@ -2391,6 +2393,10 @@ function resize(){const r=cv.getBoundingClientRect();if(r.width<=0||r.height<=0)
   viewSnap=true;sceneDirty=true}
 let last=0,slow=0;
 function frame(ts){
+  /* The body opens on the splash's navy so the handover from the Android
+     splash does not flash. Once a frame has been drawn the canvas covers the
+     page, so hand the background back to the plaza's grass. */
+  if(!painted){painted=true;try{document.body.classList.add('painted')}catch(e){}}
   /* last resort: if the page is visible but we still think it is hidden, a
      resume event went missing, so wake here rather than freeze for good */
   if(hiddenPause&&!document.hidden)wakeNow();

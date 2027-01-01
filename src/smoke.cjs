@@ -273,6 +273,23 @@ console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,
      if(!t.T[L]['d_'+kind]) gaps.push(L+'.d_'+kind);
  assert.equal(gaps.join(' '),'','every supply pile is named in every language: '+gaps.join(' '));
  console.log('PASS: every supply pile is named in all '+langs.length+' languages');
+
+ /* The Android splash is navy. If the page opens on the plaza's grass the
+    handover flashes pale green, so the body starts navy and is handed over
+    once a frame has been drawn. */
+ const page=require('fs').readFileSync(__dirname+'/../index.html','utf8');
+ assert(/body\{background:#011e3f/.test(page),'the page opens on the splash colour');
+ assert(/body\.painted\{background:var\(--grass\)\}/.test(page),'and moves to the grass when painted');
+ const cfg=JSON.parse(require('fs').readFileSync(__dirname+'/../app/capacitor.config.json','utf8'));
+ assert.equal(cfg.android.backgroundColor.toLowerCase(),'#011e3f','the web view opens on the same navy');
+ assert.equal(cfg.appName,'Motor City Empire','cap sync would otherwise write the old name back into strings.xml');
+ /* Android 12+ ignores a launch theme's drawable, so the system splash has to
+    be configured or the branding never appears on a modern phone. */
+ const v31=require('fs').readFileSync(__dirname+'/../app/android/app/src/main/res/values-v31/styles.xml','utf8');
+ assert(/windowSplashScreenBackground/.test(v31)&&/windowSplashScreenAnimatedIcon/.test(v31),
+   'the Android 12+ splash names its background and icon');
+ assert(/postSplashScreenTheme/.test(v31),'and hands over to the app theme');
+ console.log('PASS: the splash hands over to gameplay without a flash, on every Android version');
 }
 
 /* ---------- daily objectives and achievements ---------- */

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Android 12 and newer draw the splash themselves and ignore a launch
+      theme's android:background, so the drawable under res/drawable-* never
+      appears there. The system screen is configured instead: the same navy,
+      and the island from the icon's foreground layer in the middle of it.
+      Pre-12 devices keep the full artwork in values/styles.xml.
+    -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:windowSplashScreenBackground">@color/brand_navy</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

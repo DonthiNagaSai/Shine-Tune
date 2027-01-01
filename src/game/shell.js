@@ -1,3 +1,4 @@
+let painted=false;
 /* ---------- shell ---------- */
 function resize(){const r=cv.getBoundingClientRect();if(r.width<=0||r.height<=0)return;DPR=Math.min(window.devicePixelRatio||1,DCAP);W=r.width;H=r.height;
   cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);
@@ -5,6 +6,10 @@ function resize(){const r=cv.getBoundingClientRect();if(r.width<=0||r.height<=0)
   viewSnap=true;sceneDirty=true}
 let last=0,slow=0;
 function frame(ts){
+  /* The body opens on the splash's navy so the handover from the Android
+     splash does not flash. Once a frame has been drawn the canvas covers the
+     page, so hand the background back to the plaza's grass. */
+  if(!painted){painted=true;try{document.body.classList.add('painted')}catch(e){}}
   /* last resort: if the page is visible but we still think it is hidden, a
      resume event went missing, so wake here rather than freeze for good */
   if(hiddenPause&&!document.hidden)wakeNow();
