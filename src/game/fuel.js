@@ -47,12 +47,12 @@ const DEBT_CUT=.5;   /* half of each sale goes to the supplier while owing */
    besides its queue. Servicing slows the wear; the engineer sees to it
    without the player walking over. */
 const WEAR_PER_CAR=.016;
-const wearRate=()=>WEAR_PER_CAR*(1-.16*lvl('service'));
+const wearRate=sp=>WEAR_PER_CAR*(1-.16*lvl('service'))*(sp&&hasFeat('train')?Math.pow(.9,lvl(sp.t+'train')):1);
 const repairFee=sp=>Math.round(price(sp)*2.4);
 const REPAIR_S=3.5;
 function wearOn(sp,st){
   if(!SHOPS[sp.t].fu)return;
-  st.wear=(st.wear||0)+wearRate();
+  st.wear=(st.wear||0)+wearRate(sp);
   if(st.wear>=1){st.wear=1;st.broke=true;st.fix=0;
     if(!SIM&&!wearSeen){wearSeen=1;toast(tr('f_broke'))}}
 }
@@ -242,7 +242,7 @@ function fuelSales(sp,sec){
   if(!has('mech1')){
     let stations=0;
     for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations++;
-    const left=wearRate()>0?stations/wearRate():Infinity;
+    const left=wearRate(sp)>0?stations/wearRate(sp):Infinity;
     cars=Math.min(cars,left);
   }
   return cars;
@@ -263,18 +263,18 @@ function offlineFuelUse(sec){
    Only the first is built. The remaining four are the next piece of work, and
    the shape of this one is what the rest are judged against. */
 const FUEL_PLAZAS=[
-  {shops:['G'],pm:1,g:.9,m:13.0,nm:'fp0',pal:['#cdd3dc','#eceff3','#d8dde4','#53657a','#6f839b']},
+  {shops:['G'],pm:1,g:.9,m:15.0,nm:'fp0',feat:[],pal:['#cdd3dc','#eceff3','#d8dde4','#53657a','#6f839b']},
   /* Diesel joins the forecourt: a second tank under the ground, its own
      lorries, and a queue that empties at its own pace. */
-  {shops:['G','I'],pm:5,g:.9,m:24.0,nm:'fp1',pal:['#c6cfd6','#e9eef1','#d3dae0','#4c6374','#688298']},
+  {shops:['G','I'],pm:5,g:.9,m:23.2,nm:'fp1',feat:['train'],pal:['#c6cfd6','#e9eef1','#d3dae0','#4c6374','#688298']},
   /* A shop on the forecourt, stocked by its own supplier, living off the
      drivers who have just filled up. */
-  {shops:['G','I','Z'],pm:25,g:.9,m:31.0,nm:'fp2',pal:['#cdd7cb','#edf2ea','#dae2d6','#4f6b54','#6b8d70']},
+  {shops:['G','I','Z'],pm:25,g:.9,m:33.5,nm:'fp2',feat:['train','mood'],pal:['#cdd7cb','#edf2ea','#dae2d6','#4f6b54','#6b8d70']},
   /* Chargers, and a grid that refills itself. */
-  {shops:['G','I','E','Z'],pm:120,g:.9,m:34.2,nm:'fp3',pal:['#c6d6d6','#e8f1f1','#d2e0e0','#3f6b68','#5c908c']},
+  {shops:['G','I','E','Z'],pm:120,g:.9,m:37.0,nm:'fp3',feat:['train','mood','rep'],pal:['#c6d6d6','#e8f1f1','#d2e0e0','#3f6b68','#5c908c']},
   /* The last one: everything the chapter has taught, at the scale it has
      been building towards, with six of every pump. */
-  {shops:['G','I','E','Z'],pm:600,g:.9,m:38.0,nm:'fp4',pal:['#d8cfc2','#f3ece0','#e4dacb','#6b5640','#8d755a']}
+  {shops:['G','I','E','Z'],pm:600,g:.9,m:41.0,nm:'fp4',feat:['train','mood','rep','dev'],pal:['#d8cfc2','#f3ece0','#e4dacb','#6b5640','#8d755a']}
 ];
 
 /* The tanker and the fuel under the forecourt are part of a plaza in progress,
@@ -301,3 +301,38 @@ function shopCallIn(){
   if(Math.random()>=CALL_IN)return;
   shop.q.push(mkCust(shop));
 }
+
+/* ---- reputation, and what it is worth ----
+   A forecourt people speak well of gets a better deal from its supplier and a
+   better class of custom. The milestones are one-off: they mark the business
+   growing up rather than paying out for ever. */
+const REP_STEPS=[40,65,85];
+function repCheck(){
+  const r=repOf();
+  const got=PS.repGot||0;
+  for(let i=got;i<REP_STEPS.length;i++){
+    if(r<REP_STEPS[i])break;
+    PS.repGot=i+1;
+    const prize=Math.round(price(shops[0]||{t:'G'})*120*(i+1));
+    PS.coins+=prize;
+    if(!SIM){setMoney(false);toast(tr('f_rep',[REP_STEPS[i]]));burst(player.x,player.y,'#f0c24a')}
+  }
+}
+/* What a plaza has to have done before it is finished with, beyond the money:
+   every shop open, every bay built and staffed, and a name worth having. */
+function devLeft(){
+  const out=[];
+  if(!hasFeat('dev'))return out;
+  for(const sp of shops){
+    if(!sp.n){out.push({k:'d_open',a:[tr(sp.t)]});continue}
+    const mx=SHOPS[sp.t].mx||4;
+    const built=sp.n;let staffed=0;
+    for(let k=0;k<built;k++)if(has('h'+sp.t+k))staffed++;
+    if(built<mx)out.push({k:'d_bays',a:[tr(sp.t),built,mx]});
+    else if(staffed<built)out.push({k:'d_staff',a:[tr(sp.t),staffed,built]});
+  }
+  const want=REP_STEPS[REP_STEPS.length-1];
+  if(repOf()<want)out.push({k:'d_rep',a:[Math.round(repOf()),want]});
+  return out;
+}
+const devReady=()=>devLeft().length===0;

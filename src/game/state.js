@@ -12,7 +12,7 @@ let tankers=[];   /* Fuel & Go: deliveries on their round. Empty until that chap
 const tank={w:20,dryT:0};
 const player={x:4,y:12.6,stack:[],wt:0,still:0,moving:false},cam={x:4,y:12.6};
 let POP={},shock=[],payFx=0,xferT=0,cashT=0,hintT=0,saveT=0,toastT=0,earnAcc=0,earnT=0,curAdvice={k:'h_idle'},sheet=null,hiddenPause=false,gameT=0;
-let stockWarn=null,fixWarn=null,objT=0;
+let stockWarn=null,fixWarn=null,devWarn=0,objT=0;
 /* Why a shop is standing idle, so the hint line can say so instead of leaving
    the player to work it out: waiting on water, or its used-towel bin is full
    and nothing can be put down. Stock already had its own warning. */

@@ -201,7 +201,9 @@ function buildUpg(){
   if(needsPower())u.push({id:'grid',sec:'fuel',n:5,base:320,r:2.85});
   for(const sp of shops){const p=SHOPS[sp.t].p;
     if(sp.t==='L')u.push({id:'Lload',sec:'L',n:4,base:80,r:3.2},{id:'Lwspeed',sec:'L',n:4,base:90,r:3},{id:'Lprice',sec:'L',n:6,base:70,r:2.9});
-    else u.push({id:sp.t+'speed',sec:sp.t,n:4,base:6*p,r:3},{id:sp.t+'price',sec:sp.t,n:6,base:4.5*p,r:2.9})}
+    else{u.push({id:sp.t+'speed',sec:sp.t,n:4,base:6*p,r:3},{id:sp.t+'price',sec:sp.t,n:6,base:4.5*p,r:2.9});
+      /* trained hands: quicker, and easier on the equipment */
+      if(hasFeat('train')&&(SHOPS[sp.t].fu||SHOPS[sp.t].pw))u.push({id:sp.t+'train',sec:sp.t,n:4,base:9*p,r:3})}}
   return u}
 const secOn=s=>{if(s==='you')return true;if(s==='staff')return staff.length>0;
   if(s==='fuel')return isFuelPlaza();

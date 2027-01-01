@@ -62,6 +62,7 @@ function upgradeDetail(u,l){if(l>=u.n)return tr('max');if(u.detail)return u.deta
   if(u.id==='supply'){const k=Object.keys(stores)[0]||'petrol';return pair(fuelBuyAt(k,l).toFixed(2),fuelBuyAt(k,l+1).toFixed(2),' a litre')}
   if(u.id==='grid')return pair(gridCapAt(l)+' at '+gridRateAt(l).toFixed(1),gridCapAt(l+1)+' at '+gridRateAt(l+1).toFixed(1),'/s');
   if(u.id==='service')return pair(Math.round(1/(WEAR_PER_CAR*(1-.16*l))),Math.round(1/(WEAR_PER_CAR*(1-.16*(l+1)))),' cars');
+  if(/train$/.test(u.id)){const sp=shops.find(s=>s.t===u.id[0]);if(sp)return pair((SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'))*Math.pow(.88,l)).toFixed(1),(SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'))*Math.pow(.88,l+1)).toFixed(1),'s')}
   if(u.id==='pump')return pair(pumpRate().toFixed(1),(pumpRate()+.7).toFixed(1),'/s');
   if(u.id==='Lload')return pair(loadCap(),loadCap()+1);
   if(u.id==='Lwspeed')return pair(washTime().toFixed(1),(washTime()*.8).toFixed(1),'s');
@@ -110,12 +111,16 @@ function renderMaps(){const rows=$('mrows');rows.textContent='';
   if(CHAPTERS.some(c=>c.id!==S.chap&&chapterPlazas(c.id).length)){
     for(const c of CHAPTERS){
       const built=chapterPlazas(c.id).length;
-      if(!built&&c.id!==CH0)continue;
+      /* a chapter with nothing built yet is still worth naming: the map is
+         where a player sees the game is going somewhere */
+      if(!built&&c.id!=='trade'&&c.id!==CH0)continue;
       const row=el('div','row'),info=el('div','info');
       info.appendChild(el('div','name',tr('ch_'+c.id)));
-      info.appendChild(el('div','desc',chapterDone(c.id)?tr('complete'):chapterOpen(c.id)?tr('chOpen'):tr('chShut')));
+      const soon=!chapterPlazas(c.id).length;
+      info.appendChild(el('div','desc',soon?tr('chSoon'):chapterDone(c.id)?tr('complete'):chapterOpen(c.id)?tr('chOpen'):tr('chShut')));
       const b=el('button');b.type='button';b.id='chap-'+c.id;
-      if(c.id===S.chap){b.textContent=tr('here');b.disabled=true}
+      if(soon){b.textContent=tr('soon');b.disabled=true}
+      else if(c.id===S.chap){b.textContent=tr('here');b.disabled=true}
       else if(!chapterOpen(c.id)){b.textContent=tr('locked');b.disabled=true}
       else{b.textContent=tr('go');b.addEventListener('click',()=>{enterChapter(c.id);closeSheet();curAdvice=advice()})}
       row.append(info,b);rows.appendChild(row)}

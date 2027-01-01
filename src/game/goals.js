@@ -44,14 +44,20 @@ function checkObjectives(){
 function eventMult(){if(SIM)return 1;const day=dayIndex()%7,phase=PS.time%180;return (day===5||day===6)?1.5:day===3&&phase>=120?2:1}
 function pay(sp,amount,c){
   let tip=0;
-  if(!SIM&&c){
+  /* Satisfaction and reputation are part of how the plaza runs, not decoration,
+     so the pacing simulation has to feel them too: a plaza that cannot be
+     finished without a good name cannot be measured without one either. */
+  if(c){
     const score=Math.max(35,100-(c.waited||0)*1.25);
     /* Keep the running average as a float. Rounding the stored value trapped it:
        with a perfect score the next value is .88*mood+12, which only rounds above
        mood while mood is 95 or less, so the rating used to climb back to 96% and
        stick there for good. The display rounds instead. */
     PS.mood=Math.min(100,PS.mood*.88+score*.12);PS.served++;if(c.vip)PS.vips=(PS.vips||0)+1;
-    if(c.vip){amount*=1.5;toast(tr('special'))}
+    /* Reputation is the slow version of satisfaction: one bad afternoon does
+       not undo a good month, and one good hour does not earn a name. */
+    if(hasFeat('rep')){PS.rep=(PS.rep||0)*.995+PS.mood*.005;repCheck()}
+    if(c.vip){amount*=1.5;if(!SIM)toast(tr('special'))}
     if(score>=80){tip=Math.max(1,Math.round(amount*.1*score/100));PS.tips+=tip}
   }
   amount=Math.round((amount+tip)*eventMult());sp.cash+=amount;earnAcc+=amount;PS.earned=(PS.earned||0)+amount;sfx('coin');
@@ -191,7 +197,17 @@ function buyPad(p){
    else if(id[0]==='s'&&id.length===3&&sp2){popOn('st'+id.slice(1));shockAt(stX(sp2,+id[2]),sp2.by)}
    else if(id[0]==='h'&&id.length===3)popOn('hp'+id.slice(1));
    else if(id==='cash')popOn('hpL0');}
-  if(p.id==='next'){toast(tr(S.cur<PLZ.length-1?'t_done':'t_all'));if(S.cur<PLZ.length-1)setTimeout(()=>{if(!sheet)openSheet('maps')},2200)}
+  if(p.id==='next'){
+    const last=S.cur>=PLZ.length-1;
+    toast(tr(last?'t_all':'t_done'));
+    if(last&&S.chap!=='shine'){
+      /* the end of a chapter, and a word about the next one */
+      for(let i=0;i<5;i++)setTimeout(()=>burst(player.x+rnd(-3,3),player.y+rnd(-2,2),28,
+        ['#ffc93c','#4fd39a','#ff6f59','#ffffff','#5b8def']),i*260);
+      setTimeout(()=>toast(tr('c_done')),1800);
+      setTimeout(()=>toast(tr('c_next')),4200);
+    }
+    if(!last)setTimeout(()=>{if(!sheet)openSheet('maps')},2200)}
   else{const sp=shops.find(s=>'o'+s.t===p.id);
     if(sp&&SHOPS[sp.t].in==='cleanTowel'&&lau&&!S.seen.towel){S.seen.towel=1;toast(tr('t_towels'))}
     else if(sp&&SHOPS[sp.t].in&&!(SHOPS[sp.t].in==='cleanTowel'&&lau)&&!S.seen.part){S.seen.part=1;toast(tr('t_parts'))}

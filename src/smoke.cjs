@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -1581,4 +1581,167 @@ function openPlaza(i){
  ps.u.grid=4;g.recalc();
  assert(g.power().cap>cap0,'upgrading the connection holds more: '+cap0+' -> '+g.power().cap);
  console.log('PASS: the grid runs down, recovers on its own, and upgrades');
+}
+
+{
+ /* Each forecourt brings in one idea, rather than all of them at once. */
+ const want=[[],['train'],['train','mood'],['train','mood','rep'],['train','mood','rep','dev']];
+ for(let i=0;i<5;i++){
+   const g=openPlaza(i);
+   const got=g.FUEL_PLAZAS[i].feat||[];
+   assert.equal(got.join(','),want[i].join(','),'plaza '+(i+1)+' teaches '+want[i].join(',')+', got '+got.join(','));
+ }
+ console.log('PASS: the chapter introduces its ideas one forecourt at a time');
+}
+{
+ /* Training: bought per pump type, so a plaza chooses where the money goes. */
+ const g=openPlaza(1);
+ const ps=g.getPS();ps.coins=1e7;
+ for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+ const ids=g.getUPG().map(u=>u.id);
+ assert(ids.includes('Gtrain')&&ids.includes('Itrain'),'petrol and diesel train separately: '+ids.join(' '));
+ const petrol=g.getShops().find(s=>s.t==='G');
+ const before=g.svcTime(petrol);
+ ps.u.Gtrain=4;g.recalc();
+ assert(g.svcTime(petrol)<before,'trained hands are quicker: '+before.toFixed(2)+' -> '+g.svcTime(petrol).toFixed(2));
+ /* and easier on the equipment */
+ const w0=g.wearRate(petrol);
+ ps.u.Gtrain=0;g.recalc();
+ assert(w0<g.wearRate(petrol),'and gentler on the pumps');
+ /* plaza 1 teaches none of it */
+ const p1=openPlaza(0);
+ assert(!p1.getUPG().map(u=>u.id).includes('Gtrain'),'the first forecourt has no training to buy');
+ console.log('PASS: training is bought per pump type, and only where the chapter teaches it');
+}
+{
+ /* Satisfaction has to change something, or it is a number on a screen. */
+ const g=openPlaza(2);
+ const ps=g.getPS();
+ ps.mood=100;const busy=g.moodPull();
+ ps.mood=0;const quiet=g.moodPull();
+ assert(busy>quiet,'a well-run forecourt is busier: '+busy.toFixed(2)+' against '+quiet.toFixed(2));
+ assert(quiet>0,'and a badly run one still gets some trade');
+ /* the first two forecourts do not carry it */
+ const p1=openPlaza(0);p1.getPS().mood=0;
+ assert.equal(p1.moodPull(),1,'plaza 1 is not judged on it yet');
+ console.log('PASS: satisfaction moves how much custom turns up -',quiet.toFixed(2),'to',busy.toFixed(2));
+}
+{
+ /* Reputation builds slowly and pays out at milestones. */
+ const g=openPlaza(3);
+ const ps=g.getPS();
+ ps.rep=0;ps.repGot=0;ps.coins=0;ps.mood=100;
+ assert.equal(g.repOf(),0,'a new forecourt has no name yet');
+ /* walk it up past the first milestone */
+ ps.rep=45;g.repCheck();
+ assert.equal(ps.repGot,1,'the first milestone is noticed');
+ assert(ps.coins>0,'and is worth something, got '+Math.round(ps.coins));
+ const afterFirst=ps.coins;
+ g.repCheck();
+ assert.equal(ps.coins,afterFirst,'but only once');
+ ps.rep=90;g.repCheck();
+ assert.equal(ps.repGot,3,'and the later ones follow');
+ assert(ps.coins>afterFirst,'each worth more than the last');
+ console.log('PASS: reputation is earned slowly and rewarded once per milestone');
+}
+{
+ /* The last forecourt wants a business built, not just money collected. */
+ const g=openPlaza(4);
+ const ps=g.getPS();
+ assert(g.devLeft().length>0,'a fresh forecourt has work to do');
+ assert.equal(g.devReady(),false,'and cannot be finished yet');
+ /* build and staff everything */
+ for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+ for(const sp of g.getShops()){const mx=g.SHOPS[sp.t].mx||4;
+   for(let k=1;k<mx;k++)ps.b['s'+sp.t+k]=1}
+ g.recalc();
+ for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+ g.recalc();
+ const left=g.devLeft();
+ assert.equal(left.length,1,'with everything built, only the name is left: '+JSON.stringify(left));
+ assert.equal(left[0].k,'d_rep');
+ ps.rep=90;
+ assert.equal(g.devReady(),true,'and a good name finishes it');
+ /* the earlier forecourts ask for none of this */
+ const p1=openPlaza(0);
+ assert.equal(p1.devLeft().length,0,'plaza 1 asks for no such thing');
+ assert.equal(p1.devReady(),true);
+ console.log('PASS: the last forecourt is finished by building the business, not by paying for it');
+}
+
+{
+ /* ---- the whole chapter, end to end ----
+    Play every forecourt in turn, save and reload at each one, and check the
+    plaza that comes out is the plaza that went in. */
+ const {t:g}=bootWith(null);
+ g.S.pl.forEach(p=>{p.done=true});g.S.maxP=g.getPLZ().length-1;
+ assert.equal(g.enterChapter('fuel'),true);
+ g.S.maxP=g.FUEL_PLAZAS.length-1;
+ const money=[];
+ for(let i=0;i<5;i++){
+   g.enterPlaza(i);
+   const ps=g.getPS();ps.coins=1e8;
+   for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+   for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+   ps.b['fr1']=1;ps.b['mech1']=1;g.recalc();
+   for(let n=0;n<60*60;n++)g.update(.05);
+   money.push(Math.round(ps.coins));
+   /* a save and a cold start, as a player closing the app */
+   const raw=JSON.stringify(g.saveData());
+   const {t:re}=bootWith(raw);
+   assert.equal(re.S.chap,'fuel','plaza '+(i+1)+': reopens in the chapter');
+   assert.equal(re.S.cur,i,'plaza '+(i+1)+': on the same forecourt');
+   assert.equal(Math.round(re.getPS().coins),money[i],'plaza '+(i+1)+': with the same money');
+   assert.equal(re.getShops().length,g.getShops().length,'plaza '+(i+1)+': the same shops');
+   assert(re.isFuelPlaza(),'plaza '+(i+1)+': still a forecourt');
+ }
+ console.log('PASS: every forecourt plays, saves and reopens unchanged -',money.join(' / '));
+}
+{
+ /* Offline accounting on a plaza running every business at once. */
+ const g=openPlaza(4);
+ const ps=g.getPS();ps.coins=1e8;
+ for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+ for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+ ps.b['fr1']=1;ps.b['mech1']=1;g.recalc();
+ for(let n=0;n<60*60;n++)g.update(.05);
+ ps.offlineRate=g.autonomousRate();ps.coins=0;
+ g.S.last=Date.now()-24*3600e3;g.S.offAt=0;g.S.offUsed=0;
+ const earned=g.awardOffline(Date.now());
+ assert(earned>0,'a night away on the big forecourt pays something');
+ assert(g.S.offUsed<=4*3600,'and never more than four hours of it');
+ const fuelLeft=g.getStores().petrol.w;
+ assert(fuelLeft>=0&&fuelLeft<=g.getStores().petrol.cap,'fuel stays within its tank');
+ assert(g.power().w>=0&&g.power().w<=g.power().cap,'and the grid within its connection');
+ console.log('PASS: a forecourt with every business running accounts for a night away -',earned);
+}
+{
+ /* Every string the chapter added exists in all seven languages. */
+ const src=fs.readFileSync(path.join(__dirname,'game','lang.js'),'utf8');
+ const keys=['G','I','Z','E','fp0','fp1','fp2','fp3','fp4','runF','runM','f_tanker','f_dry','f_hose',
+             'f_broke','f_rep','d_open','d_bays','d_staff','d_rep','c_done','c_next','chSoon','soon',
+             'ch_shine','ch_fuel','ch_trade','chOpen','chShut'];
+ const missing=[];
+ for(const k of keys){
+   const n=(src.match(new RegExp('[,{]'+k+':"','g'))||[]).length;
+   if(n!==7)missing.push(k+'='+n);
+ }
+ assert.equal(missing.length,0,'every new string is in all seven languages, short: '+missing.join(' '));
+ console.log('PASS: all '+keys.length+' strings the chapter added exist in seven languages');
+}
+{
+ /* Mobile performance: the busiest forecourt has to keep up. */
+ const g=openPlaza(4);
+ const ps=g.getPS();ps.coins=1e8;
+ for(const sp of g.getShops())ps.b['o'+sp.t]=1;g.recalc();
+ for(const sp of g.getShops())for(let k=0;k<sp.n;k++)ps.b['h'+sp.t+k]=1;
+ ps.b['fr1']=1;ps.b['mech1']=1;g.recalc();
+ for(let n=0;n<60*30;n++)g.update(.05);      /* let it fill up */
+ const t0=Date.now();
+ const frames=60*60;                          /* a minute of play */
+ for(let n=0;n<frames;n++)g.update(1/60);
+ const ms=Date.now()-t0;
+ const perFrame=ms/frames;
+ assert(perFrame<2.0,'a frame of the busiest forecourt costs '+perFrame.toFixed(3)+'ms of simulation');
+ console.log('PASS: the busiest forecourt simulates a frame in',perFrame.toFixed(3)+'ms');
 }

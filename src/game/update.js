@@ -23,7 +23,7 @@ function drive(c,pts,sp,dt){if(!pts||!pts.length)return true;
   c.x+=(p[0]-c.x)/d*sp*dt;c.y+=(p[1]-c.y)/d*sp*dt;return false}return true}
 
 function update(dt){
-  PS.time+=dt;gameT+=dt;stockWarn=null;fixWarn=null;waterWarn=null;binWarn=null;
+  PS.time+=dt;gameT+=dt;stockWarn=null;fixWarn=null;devWarn=0;waterWarn=null;binWarn=null;
   objT=(objT||0)+dt;if(objT>=1){objT=0;checkObjectives()}
   if(SIM){let n=0;for(const sp of shops){if(sp.t==='L'){if(!has('cash')&&sp.q.length&&sp.q[0].arr)n++;continue}
       for(let k=0;k<sp.n;k++)if(!has('h'+sp.t+k)&&sp.st[k].c&&sp.st[k].c.arr)n++}
@@ -86,7 +86,7 @@ function update(dt){
 let spawnTr=2;
 function updLaundry(sp,dt){
   sp.sp-=dt;
-  if(sp.sp<=0){sp.sp=5.2/(.55+.45*sp.n)*rnd(.75,1.25)/(eventMult()>1?1.12:1);if(sp.q.length<5)sp.q.push(mkCust(sp))}
+  if(sp.sp<=0){sp.sp=5.2/(.55+.45*sp.n)*rnd(.75,1.25)/(eventMult()>1?1.12:1)/moodPull();if(sp.q.length<5)sp.q.push(mkCust(sp))}
   sp.q.forEach((c,i)=>{c.waited=(c.waited||0)+dt;const p=lqSlot(i);c.arr=stepTo(c,p[0],p[1],2.6,dt);if(!c.arr)c.wt+=dt;
     if(c.arr&&!c.dropped){c.dropped=true;for(let j=0;j<c.need;j++){piles.hamper.push('dirtyBag');fly('dirtyBag',c.x,c.y,.6,LHAMP[0],LHAMP[1],.4)}}});
   const h=sp.q[0];sp.t0=(sp.t0||0)-dt;
@@ -97,7 +97,7 @@ function updLaundry(sp,dt){
 function updShop(sp,dt){
   const S0=SHOPS[sp.t],n=sp.n;if(!n)return;
   sp.sp-=dt;
-  if(sp.sp<=0){sp.sp=S0.t/Math.pow(n,.85)*rnd(.8,1.2)/(eventMult()>1?1.12:1);if(sp.q.length<4)sp.q.push(mkCust(sp))}
+  if(sp.sp<=0){sp.sp=S0.t/Math.pow(n,.85)*rnd(.8,1.2)/(eventMult()>1?1.12:1)/moodPull();if(sp.q.length<4)sp.q.push(mkCust(sp))}
   for(let k=0;k<n;k++){const st=sp.st[k];if(!st.c&&sp.q.length){st.c=sp.q.shift();st.c.arr=false;st.c.seg=0;
     if(st.c.car)st.c.path=[[stX(sp,k),-3.4],[stX(sp,k),sp.by]]}}
   sp.q.forEach((c,i)=>{c.waited=(c.waited||0)+dt;if(c.car){c.seg=0;c.arr=drive(c,[cqSlot(sp,i)],6.5,dt)}
@@ -147,7 +147,7 @@ function updShop(sp,dt){
 function simBot(){
   for(const sp of shops){PS.coins+=settleDebt(sp.cash);sp.cash=0}
   let best=null,bc=1e30;
-  for(const p of visPads()){const c=p.cost-(PS.pp[p.id]||0);if(c<bc){bc=c;best=p}}
+  for(const p of visPads()){if(p.id==='next'&&!devReady())continue;const c=p.cost-(PS.pp[p.id]||0);if(c<bc){bc=c;best=p}}
   for(const u of UPG){if(!secOn(u.sec)||lvl(u.id)>=u.n)continue;const c=upCost(u);if(c<bc){bc=c;best=u}}
   if(best&&PS.coins>=bc){PS.coins-=bc;if(best.cost!==undefined)buyPad(best);else{PS.u[best.id]=lvl(best.id)+1;recalc()}
     if(simLog)simLog.push([Math.round(PS.time),best.cost!==undefined?best.id:best.id+'+'+lvl(best.id),bc])}}
@@ -180,7 +180,10 @@ function playerUpdate(dt){
     if(D(player.x,player.y,c[0],c[1])<1.35){const take=Math.min(sp.cash,Math.max(5*PZ.pm,Math.ceil(sp.cash/10)));
       sp.cash-=take;PS.coins+=settleDebt(take);setMoney();fly('cash',c[0],c[1],.3,player.x,player.y,.8);sfx('coin')}}}
   if(player.still>.18)for(const p of visPads()){
-    if(D(player.x,player.y,p.x,p.y)<.8){const paid=PS.pp[p.id]||0;if(paid>=p.cost){buyPad(p);break}if(!PS.coins)continue;
+    if(D(player.x,player.y,p.x,p.y)<.8){
+      /* A plaza that asks for a business wants one built, not just paid for. */
+      if(p.id==='next'&&!devReady()){if(!devWarn)devWarn=1;continue}
+      const paid=PS.pp[p.id]||0;if(paid>=p.cost){buyPad(p);break}if(!PS.coins)continue;
       const amt=Math.min(PS.coins,p.cost-paid,Math.max(1,Math.ceil(p.cost*dt/1.1)));
       PS.coins-=amt;PS.pp[p.id]=paid+amt;setMoney();
       payFx-=dt;if(payFx<=0){payFx=.06;fly('cash',player.x+rnd(-.25,.25),player.y+rnd(-.25,.25),.95,p.x+rnd(-.4,.4),p.y+rnd(-.4,.4),.12,1.25)}

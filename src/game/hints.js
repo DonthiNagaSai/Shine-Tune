@@ -38,6 +38,7 @@ function advice(){
   if(binWarn){const r=rackAt(binWarn);return A('h_bin',r[0],r[1]+(binWarn.kind==='car'?1.5:1.6))}
   if(tank.dryT>0)return A('h_water');
   if(isFuelPlaza()&&fuelFrac()<.3&&tankers.some(x=>x.st==='wait'))return A('f_hose',HOSE[0],HOSE[1]);
+  if(devWarn){const left=devLeft();if(left.length)return A(left[0].k,undefined,undefined,left[0].a)}
   if(lau&&lau.q[0]?.arr&&lau.q[0].waited>30){
     if(!has('cash')&&piles.counter.includes('cleanBag'))return A('h_serve',LSERVE[0],LSERVE[1]);
     for(let i=0;i<lau.n;i++)if(count('wout'+i,['cleanBag']))return A('h_ready',LWX(i),9.1);

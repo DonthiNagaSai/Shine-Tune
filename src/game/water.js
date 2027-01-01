@@ -34,7 +34,22 @@ function mayDraw(who,need){
   return tank.w-need>=drawNeed(holder)}
 function tookWater(who){const u=waterUsers();if(u.length<2)return;
   if(u[waterTurn%u.length]===who){waterTurn=(waterTurn+1)%u.length;waterHold=0}}
-const svcTime=sp=>SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'));
+/* A plaza says which of the chapter's ideas it brings in, so the forecourt
+   teaches one thing at a time instead of handing over everything at once. */
+const hasFeat=f=>!!(PZ&&PZ.feat&&PZ.feat.indexOf(f)>=0);
+/* Word gets round. A forecourt that keeps people waiting sees fewer of them,
+   and one that serves them well is busier: the satisfaction figure at the top
+   of the screen was only ever a number until now. Between three quarters and
+   a fifth more custom, so it is worth minding without being punishing. */
+const moodPull=()=>{if(!hasFeat('mood'))return 1;
+  const m=Math.max(0,Math.min(100,PS.mood===undefined?100:PS.mood));
+  return .75+.45*(m/100)};
+/* Reputation follows satisfaction slowly, and is what the rewards read. */
+const repOf=()=>Math.max(0,Math.min(100,PS.rep===undefined?0:PS.rep));
+/* Trained hands work quicker. Training is bought per pump type, so a plaza
+   with petrol and diesel chooses where to put the money. */
+const trained=sp=>hasFeat('train')?Math.pow(.88,lvl(sp.t+'train')):1;
+const svcTime=sp=>SHOPS[sp.t].t*Math.pow(.8,lvl(sp.t+'speed'))*trained(sp);
 const price=sp=>Math.round(PZ.pm*SHOPS[sp.t].p*Math.pow(1.38,lvl(sp.t+'price')));
 const nice=c=>{if(c<100)return Math.max(5,Math.round(c/5)*5);const m=Math.pow(10,Math.floor(Math.log10(c))-1);return Math.round(c/m)*m};
 const shape=c=>30*Math.pow(c/30,PZ.g)*Math.pow(PZ.m,Math.min(1,Math.log(Math.max(1,c/30))/2.08));
