@@ -55,15 +55,32 @@ WHAT IS IN IT
 Your progress in each chapter is its own. Move between them whenever you like;
 neither forgets where you were.
 
-## What's new (500 characters max)
+## What's new — version 2.0 (500 characters max)
 
     Shine & Tune is now Motor City Empire, and there is a second chapter in it.
-    Fuel & Go adds five forecourts: buy the fuel before you sell it, meet the
-    tankers, mend the pumps, and grow from one petrol pump to a service complex
-    with diesel, a shop and chargers. Chapter 1 is unchanged and your plazas are
-    exactly where you left them.
 
-323 characters.
+    Fuel & Go adds five forecourts. Buy the fuel before you sell it, meet the
+    tankers, mend the pumps, train the staff, and grow from one petrol pump to a
+    complex with diesel, a shop and chargers. About 40 hours of it.
+
+    Chapter 1 is unchanged and your plazas are exactly where you left them.
+
+367 characters.
+
+## Release
+
+| | |
+| --- | --- |
+| Version name | 2.0 |
+| Version code | 8 |
+| Package | `com.donthinagasai.shinetune` (unchanged) |
+| Signing | the existing upload key (unchanged) |
+| Track | closed testing, then production once approved |
+| Size | 3.8 MB release bundle |
+
+Version code 7 (1.6) is still sitting unsubmitted in the Play Console. If it is
+submitted, 2.0 goes out after it as code 8. If it is not, 2.0 supersedes it and
+carries the same offline fix.
 
 ## Assets
 

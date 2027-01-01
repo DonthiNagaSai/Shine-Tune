@@ -141,11 +141,20 @@ function readSave(sv){
   S.offAt=vNum(sv.offAt,0,0,Number.MAX_SAFE_INTEGER);
   S.offUsed=vNum(sv.offUsed,0,0,OFF_DAY_S);
   const chapters=vObj(sv.chapters);
-  S.chap=isChapter(sv.chap)?sv.chap:CH0;
   /* Inactive chapters are kept as they came, including any id this build does
      not know: dropping one would destroy a player's progress on an update. */
   S.chapters={};
-  for(const id in chapters)if(id!==S.chap)S.chapters[id]=chapters[id];
+  for(const id in chapters)S.chapters[id]=chapters[id];
+  /* A save is a file on the device, so it can say anything. Knowing the
+     chapter's name was never enough to be allowed into it: an edited save
+     naming a locked chapter, or one this build has no plazas for, opens the
+     first chapter instead. S.chap is cleared first so the gate reads the
+     save's own progress rather than whatever game was in memory. */
+  S.chap=null;
+  let want=isChapter(sv.chap)?sv.chap:CH0;
+  if(!chapterOpen(want))want=CH0;
+  S.chap=want;
+  delete S.chapters[S.chap];
   const mine=vObj(chapters[S.chap]);
   /* The table the whole game reads to know what a plaza is. Without this the
      save said "fuel" while every lookup still answered with Shine & Tune, so
