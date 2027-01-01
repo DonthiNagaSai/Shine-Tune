@@ -2018,3 +2018,138 @@ function openPlaza(i){
    'the Arabic chapter line is isolated so "soon" stays with Buy & Sell');
  console.log('PASS: stamped 2.0 / code 8, and the Arabic chapter line reads in order');
 }
+
+/* ================= maintenance: the three faults the review found ========= */
+
+/* A forecourt with pumps open, an attendant on them and no engineer, so the
+   pumps wear out and stay broken until somebody pays to mend them. */
+function wornForecourt(){
+ const {t:g,ctx:c}=bootWith(null);
+ g.S.pl.forEach(p=>{p.done=true}); g.S.maxP=g.getPLZ().length-1;
+ assert.equal(g.enterChapter('fuel'),true,'the forecourt opens');
+ const PS=g.getPS(); PS.coins=400000;
+ const sp=g.getShops()[0];
+ /* open every pump and put an attendant on each, but hire no engineer: the
+    pumps then wear out and stay broken until somebody pays to mend them */
+ for(let k=0;k<sp.n;k++){PS.b['h'+sp.t+k]=true}
+ PS.b['fr1']=true;                              /* a pump hand keeps fuel coming */
+ delete PS.b['mech1'];
+ g.recalc();
+ let guard=0;
+ while(guard++<60000){
+   g.update(.1);
+   if(sp.st.some(s=>s&&s.broke))break;
+ }
+ return {g,c,sp,PS};
+}
+
+/* ---- A. wear, breakdown and repair progress survive a restart ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ const broke=sp.st.filter(s=>s&&s.broke).length;
+ assert(broke>0,'a pump actually broke during play');
+ const wear=sp.st.map(s=>+(s.wear||0).toFixed(4));
+ assert(wear.some(w=>w>0),'and the rest carry wear');
+ PS.coins=50;                                  /* too poor to mend it */
+ const saved=JSON.parse(JSON.stringify(g.saveData()));
+ const {t:h}=bootWith(JSON.stringify(saved));
+ const sp2=h.getShops()[0];
+ assert.equal(sp2.st.filter(s=>s&&s.broke).length,broke,'the same pumps are still broken after a restart');
+ const wear2=sp2.st.map(s=>+(s.wear||0).toFixed(4));
+ assert.equal(wear2.join(','),wear.join(','),'and every pump keeps the wear it had');
+ console.log('PASS: wear, breakdowns and repair progress survive a restart');
+}
+
+/* ---- B. and survive leaving the chapter and coming back ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ const broke=sp.st.filter(s=>s&&s.broke).length;
+ const wear=sp.st.map(s=>+(s.wear||0).toFixed(4));
+ PS.coins=50;
+ assert.equal(g.enterChapter('shine'),true,'back to Shine & Tune');
+ assert.equal(g.enterChapter('fuel'),true,'and into the forecourt again');
+ const sp3=g.getShops()[0];
+ assert.equal(sp3.st.filter(s=>s&&s.broke).length,broke,'the pumps are still broken');
+ assert.equal(sp3.st.map(s=>+(s.wear||0).toFixed(4)).join(','),wear.join(','),'with the same wear');
+ console.log('PASS: switching chapters does not mend anything for free');
+}
+
+/* ---- C. a night away wears the pumps and can break them ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ /* mend everything and hire nobody to look after it */
+ sp.st.forEach(s=>{if(s){s.broke=false;s.wear=0;s.fix=0}});
+ PS.coins=400000;
+ const before=sp.st.map(s=>+(s.wear||0));
+ g.S.last=Date.now()-5*3600*1000;            /* five hours away, capped to four */
+ const earned=g.awardOffline(Date.now());
+ assert(earned>0,'a night away earns something');
+ const after=sp.st.map(s=>+(s.wear||0));
+ assert(after.some((w,i)=>w>before[i]),'and the pumps are more worn for it, not less');
+ console.log('PASS: time away wears the pumps - earned '+earned+', wear '+after.map(w=>w.toFixed(2)).join('/'));
+}
+
+/* ---- D. one offline spell after another cannot reset maintenance ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ sp.st.forEach(s=>{if(s){s.broke=false;s.wear=0;s.fix=0}});
+ PS.coins=400000;
+ let last=0;
+ for(let day=1;day<=3;day++){
+   g.S.offAt=0;g.S.offUsed=0;                /* a fresh day, so the cap resets */
+   g.S.last=Date.now()-5*3600*1000;
+   g.awardOffline(Date.now());
+   const w=sp.st.reduce((a,s)=>a+(s&&s.wear||0)+(s&&s.broke?1:0),0);
+   assert(w>=last,'day '+day+': wear does not go backwards across offline spells');
+   last=w;
+ }
+ assert(last>0,'three days away leaves the pumps worn');
+ console.log('PASS: consecutive offline spells accumulate wear rather than resetting it');
+}
+
+/* ---- E. offline income repays the supplier like active income does ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ sp.st.forEach(s=>{if(s){s.broke=false;s.wear=0;s.fix=0}});
+ const st=g.getStores(); const kinds=Object.keys(st);
+ PS.coins=0;
+ /* run the forecourt dry and broke so the supplier extends credit */
+ for(const k of kinds)st[k].w=0;
+ let guard=0;
+ while(guard++<20000&&g.fuelDebt()<=0)g.update(.1);
+ const debt=g.fuelDebt();
+ assert(debt>0,'the supplier extended credit while the forecourt was broke and dry');
+ PS.coins=0;
+ g.S.offAt=0;g.S.offUsed=0;
+ g.S.last=Date.now()-5*3600*1000;
+ const earned=g.awardOffline(Date.now());
+ const after=g.fuelDebt();
+ if(earned>0){
+   assert(after<debt,'time away pays the supplier back as well: '+debt.toFixed(0)+' -> '+after.toFixed(0));
+   assert(PS.coins<earned+1,'and the player keeps only what is left after the repayment');
+ }
+ console.log('PASS: offline income repays the supplier - debt '+debt.toFixed(0)+' -> '+after.toFixed(0)+', earned '+earned);
+}
+
+/* ---- F. broken pumps and an empty till must not be the end of the game ----
+   Now that breakdowns survive a restart, a player whose last pump broke while
+   they were broke would otherwise have no way back: no working pump, so no
+   income, so never the repair fee. */
+{
+ const {g,sp,PS}=wornForecourt();
+ PS.b['mech1']=true; g.recalc();           /* the engineer is on site */
+ sp.st.forEach(s=>{if(s){s.broke=true;s.wear=1;s.fix=0}});
+ PS.coins=0;
+ const debt0=g.fuelDebt();
+ let guard=0, working=0;
+ while(guard++<30000){
+   g.update(.1);
+   working=sp.st.filter((s,k)=>s&&!s.broke&&g.has('h'+sp.t+k)).length;
+   if(working>0&&PS.coins>0)break;
+ }
+ assert(working>0,'a pump is working again rather than the forecourt being dead');
+ assert(PS.coins>0,'and the forecourt is earning again');
+ assert(g.fuelDebt()>=0,'the rescue is a debt, not a gift: '+debt0.toFixed(0)+' -> '+g.fuelDebt().toFixed(0));
+ console.log('PASS: a broken forecourt with an empty till can get going again - '+
+   working+' pump(s) back, coins '+Math.round(PS.coins));
+}

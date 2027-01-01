@@ -40,6 +40,13 @@ Portuguese and Indonesian word. I went through the list rather than assuming;
 the genuinely untranslated ones (Spanish and Portuguese "(soon)", the five
 Indonesian forecourt names) are fixed in this build.
 
+**A pump can be mended on credit when the player is stuck.** If the last
+working pump breaks while the till is empty, the supplier mends one on credit
+and the cost is added to the debt, repaid out of the next collections. Without
+this, persisting breakdowns would trap a player with no way to earn the repair
+fee. It only fires when nothing on the plaza can take another customer, so it
+cannot be farmed.
+
 **The save can still be edited by anyone who can reach it.** The chapter gate
 now refuses a save naming a locked chapter, and refuses a raised `maxP`, so
 progress cannot be skipped that way. But coin totals and upgrade flags are
@@ -68,7 +75,7 @@ and part of `88a429f`). It is still reachable in git if you want it.
 
 | | |
 | --- | --- |
-| Tests | 89 in the push suite, 6 more in the release suite |
+| Tests | 89 in the push suite, 102 in the release suite, both run in CI |
 | Chapter 1 | 30.4 hours across six plazas |
 | Chapter 2 | 39.7 hours across five forecourts |
 | Busiest frame | 0.019 ms simulated |

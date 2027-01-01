@@ -195,7 +195,11 @@ function awardOffline(now=Date.now()){
   S.offUsed=(S.offUsed||0)+elapsed;
   const earned=Math.floor(Math.min(PS.offlineRate||0,autonomousRate(elapsed))*elapsed);
   offlineFuelUse(elapsed);   /* what was sold while the game was shut is gone */
-  if(earned>0){PS.coins+=earned;setMoney(false);save()}
+  /* The tills repay the supplier at half of every collection. Time away
+     is the same income arriving later, so it repays on the same terms.
+     Only the repayment is taken here: what the fuel and the repairs cost
+     is already subtracted inside the rate, so nothing is charged twice. */
+  if(earned>0){PS.coins+=settleDebt(earned);setMoney(false);save()}
   return earned;
 }
 function loadLocal(){

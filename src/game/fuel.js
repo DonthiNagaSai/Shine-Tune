@@ -58,6 +58,21 @@ function wearOn(sp,st){
 }
 let wearSeen=0;
 /* Returns true when the pump is out of action this frame. */
+/* True when nothing on this plaza can take another customer: every pump that
+   was opened and staffed is broken. The shop lives off the drivers who fill
+   up, so it earns nothing either once the pumps are down. */
+function nothingEarning(){
+  for(const sp of shops){
+    const S0=SHOPS[sp.t];if(!sp.n)continue;
+    for(let k=0;k<sp.n;k++){
+      const st=sp.st[k];
+      if(!st||!has('h'+sp.t+k))continue;
+      if(!S0.fu&&!S0.pw)return false;      /* a business that needs no pump */
+      if(!st.broke)return false;
+    }
+  }
+  return true;
+}
 function broken(sp,k,st,f,dt){
   if(!st.broke)return false;
   /* An attendant pumps petrol; they do not mend the pump. Either the engineer
@@ -69,9 +84,13 @@ function broken(sp,k,st,f,dt){
     st.fix=(st.fix||0)+dt*hand;
     if(st.fix>=REPAIR_S){
       const fee=repairFee(sp);
-      if(PS.coins>=fee){PS.coins-=fee;if(!SIM)setMoney(false);
+      const onCredit=PS.coins<fee&&nothingEarning();
+      if(PS.coins>=fee||onCredit){
+        if(onCredit)fuelDebt+=fee;
+        else{PS.coins-=fee;if(!SIM)setMoney(false)}
         st.broke=false;st.wear=0;st.fix=0;
-        if(!SIM)burst(stX(sp,k),stY(sp),'#9fe6a0');}
+        if(!SIM){burst(stX(sp,k),stY(sp),'#9fe6a0');if(onCredit)toast(tr('f_rescue'))}
+      }
       else st.fix=REPAIR_S;   /* waiting on the money */
     }
   }
@@ -248,15 +267,41 @@ function fuelSales(sp,sec){
   return cars;
 }
 function offlineFuelUse(sec){
-  if(!fuelPlaza||!(sec>0)||has('fr1'))return 0;
+  if(!fuelPlaza||!(sec>0))return 0;
   let used=0;
   for(const sp of shops){
     const S0=SHOPS[sp.t];if(!sp.n||!S0.fu)continue;
     const st=storeOf(sp);if(!st)continue;
-    const take=Math.min(st.w,fuelSales(sp,sec)*fuelNeed(sp));
+    const cars=fuelSales(sp,sec);
+    offlineWear(sp,cars);
+    /* With a pump hand the tanks are kept topped up from the deliveries that
+       arrive while the game is shut, so the fuel is paid for in the rate
+       rather than taken out of the ground here. */
+    if(has('fr1'))continue;
+    const take=Math.min(st.w,cars*fuelNeed(sp));
     st.w-=take;used+=take;
   }
   return used;
+}
+/* Spread the cars that were served across the pumps that could serve them, and
+   age each one by what it did. An engineer mends a pump as it goes, so wear
+   comes back to nothing; the offline rate already subtracts what that costs.
+   Without one the wear stays on the pump and breaks it when it runs out. */
+function offlineWear(sp,cars){
+  if(!(cars>0))return;
+  const open=[];
+  for(let k=0;k<sp.n;k++){
+    const st=sp.st[k];
+    if(st&&has('h'+sp.t+k)&&!st.broke)open.push(st);
+  }
+  if(!open.length)return;
+  const each=wearRate(sp)*cars/open.length;
+  const mech=has('mech1');
+  for(const st of open){
+    if(mech)continue;                       /* mended as fast as it wears */
+    st.wear=(st.wear||0)+each;
+    if(st.wear>=1){st.wear=1;st.broke=true;st.fix=0}
+  }
 }
 
 /* ---- the chapter's plazas ----

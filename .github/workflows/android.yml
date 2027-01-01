@@ -52,6 +52,9 @@ jobs:
       - name: Run game smoke tests
         run: node src/smoke.cjs
 
+      - name: Run release checklist
+        run: node src/release.cjs
+
       # The debug APK is for testing, so it carries the chapter unlock. The
       # release bundle is built afterwards from a freshly built production
       # page, so the flag cannot ride along into anything that reaches Play.

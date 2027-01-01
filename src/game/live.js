@@ -49,7 +49,10 @@ function liveState(){
     washers:washers.map(w=>({q:w.q.slice(),inq:w.inq.slice(),t:w.t,run:w.run,idle:w.idle})),
     piles:Object.fromEntries(Object.keys(piles).map(k=>[k,piles[k].slice()])),
     shops:shops.map(sp=>({t:sp.t,o:sp.o,q:sp.q.map(serCust),
-      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run}))})),
+      /* wear, broke and fix ride along: without them a restart mended
+         every pump for free, which made the engineer pointless */
+      st:sp.st.map(s=>({c:s.c?serCust(s.c):null,busy:s.busy,prog:s.prog,run:s.run,
+        wear:s.wear||0,broke:!!s.broke,fix:s.fix||0}))})),
     ext:extState()}}
 function restoreLive(L){
   if(!L||L.v!==LIVE_V)return false;
@@ -101,7 +104,11 @@ function restoreLive(L){
             c.seg=Math.max(0,Math.min(c.path.length,+st.c.seg||0))}
           d.c=c}
         else d.c=null;
-        d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run})});
+        d.busy=!!st.busy;d.prog=+st.prog||0;d.run=!!st.run;
+        /* a save from before this was carried simply has no maintenance in
+           it, and those pumps come back as new, which is what they were */
+        d.wear=Math.max(0,Math.min(1,+st.wear||0));
+        d.broke=!!st.broke;d.fix=Math.max(0,+st.fix||0)})});
     extRestore(L.ext);
     restoreStores();
     topUpClosed();   /* last, once every towel in the save is back where it was */
