@@ -72,7 +72,7 @@ neither forgets where you were.
 | App icon | 512x512 | final artwork installed at every density |
 | Feature graphic | 1024x500 | drawn |
 | Phone screenshots | 1080x1920 | captured from the running game |
-| Splash | 26 density variants | redrawn dark, icon artwork as the logo |
+| Splash | 13 density variants, WebP | dark, icon artwork as the logo |
 
 ## Not changing
 
