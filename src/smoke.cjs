@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,SHOPS,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -1266,4 +1266,57 @@ function openFuel(){
  assert(coins>500,'the hand keeps the forecourt earning through the night, got '+coins);
  assert.equal(Math.round(st.petrol.w),90,'and the tanks stay where they were');
  console.log('PASS: hiring the hand keeps the tanks full and the forecourt earning -',coins);
+}
+
+{
+ /* A litre is a litre. The share of custom a plaza keeps while nobody is there
+    reduces how many cars turn up; it must not also reduce what each one pays,
+    or the tank gives up ten cars' worth of fuel and pays for three. */
+ const g=openFuel();
+ const ps=g.getPS(),st=g.getStores(),sp=g.getShops()[0];
+ ps.b['hG0']=1;g.recalc();
+ const perCar=g.price(sp),need=9;
+ st.petrol.w=90;ps.coins=0;ps.offlineRate=g.autonomousRate();
+ g.S.last=Date.now()-4*3600e3;g.S.offAt=0;g.S.offUsed=0;
+ const coins=g.awardOffline(Date.now());
+ const used=90-st.petrol.w;
+ assert(used>89,'the whole tank went, '+used.toFixed(1)+' L');
+ const cars=used/need;
+ assert(Math.abs(coins-cars*perCar)<=2,
+   cars.toFixed(1)+' cars at '+perCar+' should pay '+Math.round(cars*perCar)+', paid '+coins);
+ /* the same price a litre fetches with somebody standing there */
+ const activePerL=perCar/need, offPerL=coins/used;
+ assert(Math.abs(offPerL-activePerL)<activePerL*.05,
+   'a litre earns '+offPerL.toFixed(2)+' away against '+activePerL.toFixed(2)+' in person');
+ console.log('PASS: time away sells fewer cars, not cheaper ones -',Math.round(coins),'coins for',Math.round(used),'L');
+}
+{
+ /* Pumps can only serve the cars that arrive. Buying more of them must not
+    burn fuel for custom the forecourt never gets. */
+ const g=openFuel();
+ const ps=g.getPS();
+ /* the hand is hired so the tank is not the thing doing the limiting: this is
+    about whether pumps alone can conjure custom that never arrives */
+ ps.b['fr1']=1;ps.b['hG0']=1;g.recalc();
+ const one=g.autonomousRate(3600);
+ ps.b['sG1']=1;ps.b['hG1']=1;ps.b['sG2']=1;ps.b['hG2']=1;ps.b['sG3']=1;ps.b['hG3']=1;
+ g.recalc();
+ const four=g.autonomousRate(3600);
+ assert(four>one,'four pumps out-earn one, '+four.toFixed(3)+' vs '+one.toFixed(3));
+ assert(four<one*4,'but not four times over: the cars have to turn up, '+(four/one).toFixed(2)+'x');
+ /* and what four pumps burn is paid for, down to the litre */
+ const g2=openFuel();
+ const p2=g2.getPS();
+ for(const k of ['hG0','sG1','hG1','sG2','hG2','sG3','hG3'])p2.b[k]=1;
+ p2.u.store=4;g2.recalc();
+ const st=g2.getStores();st.petrol.w=st.petrol.cap;
+ const before=st.petrol.w;
+ p2.coins=0;p2.offlineRate=g2.autonomousRate();
+ g2.S.last=Date.now()-300e3;g2.S.offAt=0;g2.S.offUsed=0;
+ const coins=g2.awardOffline(Date.now());
+ const used=before-st.petrol.w;
+ assert(used>0&&used<before,'some of the tank went, but not all of it: '+used.toFixed(0)+' of '+before);
+ assert(Math.abs(coins-(used/9)*g2.price(g2.getShops()[0]))<=3,
+   'four pumps still pay for exactly what they burn: '+coins+' for '+used.toFixed(0)+' L');
+ console.log('PASS: extra pumps are held to the custom that arrives -',(four/one).toFixed(2)+'x for four pumps');
 }

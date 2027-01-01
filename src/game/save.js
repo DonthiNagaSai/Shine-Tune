@@ -74,7 +74,7 @@ function keepUnreadable(raw,why){
    to the fuel it has over that window; left out, the rate is the pumps' own,
    which is what gets stored in the save as a snapshot. */
 function autonomousRate(sec){
-  let total=0,water=0;
+  let total=0,water=0,fuelCoins=0;
   const runners=k=>staff.filter(h=>h.type===k).reduce((a,h)=>a+sCap(h)*sSpeed(h)/15,0);
   const lr=runners('lr'),towels=runners('tr'),supplies=runners('sr');
   for(const sp of shops){
@@ -95,12 +95,17 @@ function autonomousRate(sec){
        hand and the deliveries keep coming while the game is shut. */
     if(S0.fu){
       if(!storeOf(sp))continue;
-      /* the same cars the fuel is drawn for, over the same window */
-      if(sec>0)throughput=Math.min(throughput,fuelSales(sp,sec)/sec);
-      if(has('fr1'))throughput=Math.min(throughput,unloadRate()/fuelNeed(sp));}
+      /* The very cars the fuel is drawn for, over the same window. The share a
+         plaza keeps while nobody is there is already counted in fuelFlow, so
+         this money is kept out of the total that is scaled by it below: taking
+         it twice paid for three cars' worth of the ten the tank gave up. */
+      throughput=sec>0?fuelSales(sp,sec)/sec:fuelFlow(sp);
+      if(has('fr1'))throughput=Math.min(throughput,unloadRate()/fuelNeed(sp));
+      if(throughput>0)fuelCoins+=throughput*price(sp);
+      continue;}
     if(throughput>0){total+=throughput*price(sp);water+=throughput*(S0.w||0)}
   }
-  return total*(water>pumpRate()?pumpRate()/water:1)*OFF_SHARE;
+  return total*(water>pumpRate()?pumpRate()/water:1)*OFF_SHARE+fuelCoins;
 }
 function saveData(){
   if(!SIM){PS.cashBank=Object.fromEntries(shops.map(sp=>[sp.t,sp.cash]));PS.offlineRate=autonomousRate();PS.live=liveState();S.last=Date.now()}

@@ -109,12 +109,20 @@ function fuelTick(dt){
    number: when they were worked out separately - the earnings spreading the
    tank across four hours however brief the absence, the fuel going at the
    pumps' own speed - a minute away emptied the tanks and paid nothing. */
-function fuelSales(sp,sec){
-  const st=storeOf(sp);if(!st||!(sec>0))return 0;
+/* Cars a minute while the game is shut: what the attendants can put through,
+   what the forecourt's own trade brings onto it, and the share of custom a
+   plaza keeps with nobody there. The second of those was missing, so buying
+   pumps raised the fuel burned past the number of cars that ever arrive. */
+function fuelFlow(sp){
+  const S0=SHOPS[sp.t];
   let stations=0;
   for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations+=1+.15*lvl('crewWork-h'+sp.t+k);
   if(!stations)return 0;
-  let cars=stations/svcTime(sp)*sec*OFF_SHARE;
+  return Math.min(stations/svcTime(sp),Math.pow(sp.n,.85)/S0.t)*OFF_SHARE;
+}
+function fuelSales(sp,sec){
+  const st=storeOf(sp);if(!st||!(sec>0))return 0;
+  let cars=fuelFlow(sp)*sec;
   /* with nobody hired to meet the lorries, the forecourt sells what is in the
      ground and no more; with the hand, deliveries keep it topped up */
   if(!has('fr1'))cars=Math.min(cars,st.w/fuelNeed(sp));
