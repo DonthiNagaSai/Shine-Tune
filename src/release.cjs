@@ -285,6 +285,22 @@ console.log('PASS: the walkthrough can be replayed from the menu (step',withTut,
  assert.equal(cfg.appName,'Motor City Empire','cap sync would otherwise write the old name back into strings.xml');
  /* Android 12+ ignores a launch theme's drawable, so the system splash has to
     be configured or the branding never appears on a modern phone. */
+ /* Every splash, including the unqualified drawable/ fallback a device falls
+    back to when it matches no density, is WebP: as PNG this artwork put six
+    megabytes on the download. */
+ {
+  const fsx=require('fs'), res=__dirname+'/../app/android/app/src/main/res';
+  const dirs=fsx.readdirSync(res).filter(d=>/^drawable/.test(d));
+  const png=[], webp=[];
+  for(const d of dirs){
+    const files=fsx.readdirSync(res+'/'+d);
+    if(files.includes('splash.png'))png.push(d);
+    if(files.includes('splash.webp'))webp.push(d);
+  }
+  assert.equal(png.join(' '),'','no splash is left as PNG: '+png.join(' '));
+  assert(webp.length>=13,'every splash variant is present, found '+webp.length);
+  assert(!dirs.some(d=>/night/.test(d)),'the night duplicates are gone; both themes get the dark screen');
+ }
  const v31=require('fs').readFileSync(__dirname+'/../app/android/app/src/main/res/values-v31/styles.xml','utf8');
  assert(/windowSplashScreenBackground/.test(v31)&&/windowSplashScreenAnimatedIcon/.test(v31),
    'the Android 12+ splash names its background and icon');
