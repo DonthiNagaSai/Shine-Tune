@@ -243,12 +243,33 @@ function fuelTick(dt){
    what the forecourt's own trade brings onto it, and the share of custom a
    plaza keeps with nobody there. The second of those was missing, so buying
    pumps raised the fuel burned past the number of cars that ever arrive. */
+/* The pumps that can take a car right now: bought, staffed, and not broken.
+   A broken pump serves nobody, so it is not a pump for any of this. */
+function workingPumps(sp){
+  const out=[];
+  for(let k=0;k<sp.n;k++){
+    const st=sp.st[k];
+    if(has('h'+sp.t+k)&&st&&!st.broke)
+      out.push({k:k,st:st,crew:1+.15*lvl('crewWork-h'+sp.t+k)});
+  }
+  return out;
+}
 function fuelFlow(sp){
   const S0=SHOPS[sp.t];
   let stations=0;
-  for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations+=1+.15*lvl('crewWork-h'+sp.t+k);
+  for(const p of workingPumps(sp))stations+=p.crew;
   if(!stations)return 0;
   return Math.min(stations/svcTime(sp),Math.pow(sp.n,.85)/S0.t)*OFF_SHARE;
+}
+/* How many more cars the working pumps can take before they are all worn out,
+   counted from the wear each one carries now rather than from new. A pump at
+   96% of its life has 4% of it left, not a whole one. */
+function durabilityLeft(sp){
+  const r=wearRate(sp);
+  if(!(r>0))return Infinity;
+  let cars=0;
+  for(const p of workingPumps(sp))cars+=Math.max(0,1-(p.st.wear||0))/r;
+  return cars;
 }
 function fuelSales(sp,sec){
   const st=storeOf(sp);if(!st||!(sec>0))return 0;
@@ -256,15 +277,10 @@ function fuelSales(sp,sec){
   /* with nobody hired to meet the lorries, the forecourt sells what is in the
      ground and no more; with the hand, deliveries keep it topped up */
   if(!has('fr1'))cars=Math.min(cars,st.w/fuelNeed(sp));
-  /* and with nobody to mend them, each pump runs until it wears out and then
-     stands idle: a night away does not repair itself */
-  if(!has('mech1')){
-    let stations=0;
-    for(let k=0;k<sp.n;k++)if(has('h'+sp.t+k))stations++;
-    const left=wearRate(sp)>0?stations/wearRate(sp):Infinity;
-    cars=Math.min(cars,left);
-  }
-  return cars;
+  /* and with nobody to mend them, the pumps run out of life and stand idle:
+     a night away does not repair itself */
+  if(!has('mech1'))cars=Math.min(cars,durabilityLeft(sp));
+  return Math.max(0,cars);
 }
 function offlineFuelUse(sec){
   if(!fuelPlaza||!(sec>0))return 0;
@@ -287,6 +303,25 @@ function offlineFuelUse(sec){
    age each one by what it did. An engineer mends a pump as it goes, so wear
    comes back to nothing; the offline rate already subtracts what that costs.
    Without one the wear stays on the pump and breaks it when it runs out. */
+/* Run before the rate is worked out, so the pumps the engineer mends are the
+   pumps that earn. Without an engineer this does nothing: a broken pump stays
+   broken until somebody sees to it. */
+function offlineRepairs(){
+  if(!fuelPlaza||!has('mech1'))return 0;
+  let mended=0;
+  for(const sp of shops){
+    const S0=SHOPS[sp.t];if(!sp.n||!(S0.fu||S0.pw))continue;
+    for(let k=0;k<sp.n;k++){
+      const st=sp.st[k];
+      if(!st||!st.broke||!has('h'+sp.t+k))continue;
+      const fee=repairFee(sp);
+      if(PS.coins>=fee)PS.coins-=fee;
+      else fuelDebt+=fee;            /* on the supplier's book, like the fuel */
+      st.broke=false;st.wear=0;st.fix=0;mended++;
+    }
+  }
+  return mended;
+}
 function offlineWear(sp,cars){
   if(!(cars>0))return;
   const open=[];

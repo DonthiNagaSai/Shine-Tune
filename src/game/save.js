@@ -193,14 +193,20 @@ function awardOffline(now=Date.now()){
   const elapsed=Math.min(away,OFF_DAY_S,offlineLeft(now));
   if(elapsed<60)return 0;
   S.offUsed=(S.offUsed||0)+elapsed;
+  /* The engineer mends first, so the pumps that earn are the pumps that can.
+     Then the rate, then the fuel and the wear that earning it caused. */
+  offlineRepairs();
   const earned=Math.floor(Math.min(PS.offlineRate||0,autonomousRate(elapsed))*elapsed);
   offlineFuelUse(elapsed);   /* what was sold while the game was shut is gone */
   /* The tills repay the supplier at half of every collection. Time away
      is the same income arriving later, so it repays on the same terms.
      Only the repayment is taken here: what the fuel and the repairs cost
      is already subtracted inside the rate, so nothing is charged twice. */
-  if(earned>0){PS.coins+=settleDebt(earned);setMoney(false);save()}
-  return earned;
+  let credited=0;
+  if(earned>0){credited=settleDebt(earned);PS.coins+=credited;setMoney(false);save()}
+  /* What the player is told is what reached them. The rest went to the
+     supplier, and saying otherwise made the note look like a bug. */
+  return Math.floor(credited);
 }
 function loadLocal(){
   let raw=null;

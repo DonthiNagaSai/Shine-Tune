@@ -9,7 +9,7 @@ const MODULES=(fs.readFileSync(path.join(__dirname,'build.py'),'utf8').match(/^M
 if(!MODULES.length)throw new Error('could not read MODULES from build.py');
 const body=MODULES.map(n=>fs.readFileSync(path.join(__dirname,'game',n+'.js'),'utf8')).join('');
 const code=shell.split('<script>')[1]+body.replace('</script>','');
-const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,plazaUsesWater,SHOPS,K,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
+const testCode=code.replace(/\}\)\(\);\s*$/, 'window.test={S,player,newPS,readSave,migrate,loadLocal,liveState,restoreLive,SAVE_V,getTankers:()=>tankers,setTankers:v=>{tankers=v},enterChapter,chapterOpen,chapterDone,isFuelPlaza,buildStores,fuelTick,HOSE,FUEL_PLAZAS,getStores:()=>stores,getPLZ:()=>PLZ,fuelDebt:()=>fuelDebt,fuelSpend:()=>fuelSpend,cashAt,power:()=>power,svcTime,wearRate,fuelSales,fuelFlow,durabilityLeft,workingPumps,moodPull,repOf,repCheck,devLeft,devReady,SHOPS,getSEQ:()=>SEQ,getUPG:()=>UPG,renderMaps,price,enterPlaza,go,draw,update,advice,saveData,awardOffline,autonomousRate,openSheet,closeSheet,openPrivacy,closePrivacy,changeZoom,crewUpgrades,renderPanel,getPS:()=>PS,getShops:()=>shops,getStaff:()=>staff,getPiles:()=>piles,getWashers:()=>washers,getAdvice:()=>curAdvice,coords:()=>({LHAMP,LCOUNT,LSERVE,LCASH,LWX}),pay,has,upCost,eventMult,recalc,resize,P,lqSlot,T,getSeq:()=>SEQ,getLabels:()=>lblRects,inputDir,joyThrottle,getJoy:()=>joy,liveState,restoreLive,tank,getWashers2:()=>washers,waterUsers,plazaUsesWater,SHOPS,K,plazaPct,renderMaps,renderMenu,applyLang,checkObjectives,objProgress,rollObjectives,ACH,OBJ,mayDraw,drawNeed,frame,sleepNow,wakeNow,getHidden:()=>hiddenPause,tankCap,STUCK_IN,stX,stY,CLEANED,sinkAdd};})();');
 const grad={addColorStop(){}};
 let screenW=430,screenH=850,drawnText=[];
 const canvas=new Proxy({fillText(s,x,y){drawnText.push({s,x,y})},measureText(s){return{width:String(s).length*6}},createLinearGradient(){return grad},createRadialGradient(){return grad}}, {get(t,k){return t[k]??(()=>{})}});
@@ -2152,4 +2152,87 @@ function wornForecourt(){
  assert(g.fuelDebt()>=0,'the rescue is a debt, not a gift: '+debt0.toFixed(0)+' -> '+g.fuelDebt().toFixed(0));
  console.log('PASS: a broken forecourt with an empty till can get going again - '+
    working+' pump(s) back, coins '+Math.round(PS.coins));
+}
+
+/* ---- G. a forecourt with every pump broken and no engineer is dead ----
+   Not "wear does not go down": it earns nothing, it burns nothing, and it is
+   still broken when the player comes back. */
+{
+ const {g,sp,PS}=wornForecourt();
+ delete PS.b['mech1']; g.recalc();
+ sp.st.forEach(s=>{if(s){s.broke=true;s.wear=1;s.fix=0}});
+ const st=g.getStores(); const kinds=Object.keys(st);
+ for(const k of kinds)st[k].w=260;
+ const fuel0=kinds.reduce((a,k)=>a+st[k].w,0);
+ PS.coins=0;
+ const debt0=g.fuelDebt();
+ for(let day=1;day<=3;day++){
+   g.S.offAt=0;g.S.offUsed=0;
+   g.S.last=Date.now()-5*3600*1000;
+   const earned=g.awardOffline(Date.now());
+   assert.equal(earned,0,'day '+day+': a dead forecourt earns nothing offline, got '+earned);
+ }
+ const fuel1=kinds.reduce((a,k)=>a+st[k].w,0);
+ assert.equal(+fuel1.toFixed(3),+fuel0.toFixed(3),
+   'and burns no fuel: '+fuel0.toFixed(1)+'L -> '+fuel1.toFixed(1)+'L');
+ assert.equal(PS.coins,0,'the till is still empty');
+ assert.equal(g.fuelDebt(),debt0,'and nothing was bought on credit');
+ assert(sp.st.every(s=>!s||s.broke),'every pump is still broken');
+ console.log('PASS: a fully broken forecourt with no engineer earns 0 and burns 0 L, three days running');
+}
+
+/* ---- H. a nearly worn pump sells the few cars it has left, not a full life ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ delete PS.b['mech1']; g.recalc();
+ /* one working pump at 96% of its life, the rest broken */
+ sp.st.forEach((s,i)=>{if(s){s.broke=i>0;s.wear=i>0?1:0.96;s.fix=0}});
+ const rate=g.wearRate(sp);
+ const expect=(1-0.96)/rate;                 /* the cars that much life buys */
+ const cars=g.fuelSales(sp,4*3600);
+ assert(cars<=expect+0.001,'a pump with 4% of its life left sells about '+
+   expect.toFixed(1)+' cars, not '+cars.toFixed(1));
+ assert(cars>0,'but it does sell them');
+ /* and a fresh pump sells the whole life, to show the cap tracks wear */
+ sp.st[0].wear=0;
+ const fresh=g.fuelSales(sp,4*3600);
+ assert(fresh>cars*5,'a fresh pump sells far more: '+fresh.toFixed(1)+' vs '+cars.toFixed(1));
+ console.log('PASS: durability is what is left of a pump, not a whole one - '+
+   cars.toFixed(1)+' cars at 96% wear, '+fresh.toFixed(1)+' when new');
+}
+
+/* ---- I. an engineer mends what broke while the game was shut ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ PS.b['mech1']=true; g.recalc();
+ sp.st.forEach(s=>{if(s){s.broke=true;s.wear=1;s.fix=0}});
+ PS.coins=200000;
+ const st=g.getStores(); for(const k of Object.keys(st))st[k].w=260;
+ g.S.offAt=0;g.S.offUsed=0;
+ g.S.last=Date.now()-5*3600*1000;
+ const earned=g.awardOffline(Date.now());
+ assert(sp.st.every((s,k)=>!s||!g.has('h'+sp.t+k)||!s.broke),
+   'the engineer mended the pumps rather than leaving them broken');
+ console.log('PASS: an engineer mends what broke while the game was shut - earned '+earned);
+}
+
+/* ---- J. the figure the player is told is the figure they get ---- */
+{
+ const {g,sp,PS}=wornForecourt();
+ sp.st.forEach(s=>{if(s){s.broke=false;s.wear=0;s.fix=0}});
+ const st=g.getStores(); for(const k of Object.keys(st))st[k].w=260;
+ PS.coins=0;
+ let guard=0;
+ for(const k of Object.keys(st))st[k].w=0;
+ while(guard++<20000&&g.fuelDebt()<=0)g.update(.1);
+ assert(g.fuelDebt()>0,'the supplier has extended credit');
+ for(const k of Object.keys(st))st[k].w=260;
+ sp.st.forEach(s=>{if(s){s.broke=false;s.wear=0;s.fix=0}});
+ const before=PS.coins;
+ g.S.offAt=0;g.S.offUsed=0;
+ g.S.last=Date.now()-5*3600*1000;
+ const reported=g.awardOffline(Date.now());
+ const landed=Math.round(PS.coins-before);
+ assert.equal(reported,landed,'the note says '+reported+' and the balance moved by '+landed);
+ console.log('PASS: the offline note reports what reached the player - '+reported+' coins');
 }
