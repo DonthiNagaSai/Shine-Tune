@@ -2236,3 +2236,86 @@ function wornForecourt(){
  assert.equal(reported,landed,'the note says '+reported+' and the balance moved by '+landed);
  console.log('PASS: the offline note reports what reached the player - '+reported+' coins');
 }
+
+/* ---- K. a cold start: saved, closed, reopened ----
+   Not a forecourt poked into shape in memory, but a real save written with a
+   broken pump and an engineer, read back from nothing, exactly as the app does
+   it on a cold morning. The saved rate was taken when the pump was broken, so
+   it was zero; the fuel drained away regardless and the player earned nothing
+   for it. */
+{
+ const {g,sp,PS}=wornForecourt();
+ PS.b['mech1']=true; delete PS.b['fr1']; g.recalc();
+ sp.st.forEach(s=>{if(s){s.broke=true;s.wear=1;s.fix=0}});
+ const st0=g.getStores(); for(const k of Object.keys(st0))st0[k].w=260;
+ PS.coins=500;
+ const raw=JSON.stringify(g.saveData());       /* written with the pump broken */
+ assert.equal(JSON.parse(raw).chapters.fuel.pl[JSON.parse(raw).chapters.fuel.cur].offlineRate||0,0,
+   'the rate really was saved as zero, which is the situation being tested');
+
+ const {t:h}=bootWith(raw);
+ const hp=h.getPS(), hsp=h.getShops()[0], hst=h.getStores();
+ const fuel0=Object.keys(hst).reduce((a,k)=>a+hst[k].w,0);
+ const coins0=hp.coins;
+ h.S.offAt=0;h.S.offUsed=0;
+ h.S.last=Date.now()-5*3600*1000;
+ const earned=h.awardOffline(Date.now());
+ const fuel1=Object.keys(hst).reduce((a,k)=>a+hst[k].w,0);
+ const burned=fuel0-fuel1;
+ assert(hsp.st.every((s,k)=>!s||!h.has('h'+hsp.t+k)||!s.broke),'the engineer mended the pumps');
+ if(burned>0.01)
+   assert(earned>0,'fuel went into '+burned.toFixed(0)+' L of cars, so the forecourt earned for it, got '+earned);
+ if(earned>0)
+   assert(burned>0.01,'the forecourt earned '+earned+', so fuel left the ground');
+ assert(hp.coins<=coins0+earned+1,'the money that arrived is the money reported');
+ console.log('PASS: a cold-start save with a broken pump and an engineer - mended, burned '+
+   burned.toFixed(0)+' L, earned '+earned);
+}
+
+/* ---- L. two pumps, one nearly dead, over repeated spells away ----
+   The wear used to be shared out equally, so the worn pump was charged for
+   cars it could not serve and the life nobody could use came back as sales in
+   the next spell. Across any number of spells the pair cannot sell more cars
+   than the life they had between them. */
+{
+ const {g,sp:sp0,PS}=wornForecourt();
+ delete PS.b['mech1']; PS.b['fr1']=true;
+ PS.b['s'+sp0.t+'1']=true;                     /* build a second bay */
+ g.recalc();
+ const sp=g.getShops()[0];
+ assert.equal(sp.n,2,'the forecourt has two pumps to be unequal about');
+ PS.b['h'+sp.t+'0']=true;PS.b['h'+sp.t+'1']=true;
+ g.recalc();
+ sp.st.forEach((s,i)=>{if(s){s.broke=i>1;s.wear=i===0?0.96:(i===1?0:1);s.fix=0}});
+ /* Save in that state and read it back, so the rate the game kept is the rate
+    of this forecourt. Setting the pumps by hand and carrying on would leave a
+    stale rate throttling everything, and the test would pass without ever
+    exercising the thing it is here to check. */
+ const {t:h}=bootWith(JSON.stringify(g.saveData()));
+ const hsp=h.getShops()[0];
+ const rate=h.wearRate(hsp);
+ const lifeLeft=((1-0.96)+(1-0))/rate;            /* the cars the pair can serve */
+ assert(Math.abs(h.durabilityLeft(hsp)-lifeLeft)<0.6,
+   'the pair start with '+lifeLeft.toFixed(1)+' cars between them, not '+h.durabilityLeft(hsp).toFixed(1));
+ let sold=0;
+ for(let spell=1;spell<=6;spell++){
+   h.S.offAt=0;h.S.offUsed=0;
+   h.S.last=Date.now()-5*3600*1000;
+   const before=hsp.st.map(s=>s?(s.wear||0):0);
+   h.awardOffline(Date.now());
+   const after=hsp.st.map(s=>s?(s.wear||0):0);
+   for(let i=0;i<after.length;i++){
+     assert(after[i]<=1+1e-9,'pump '+(i+1)+' never goes past the end of its life');
+     assert(after[i]>=before[i]-1e-9,'and never gets younger');
+     sold+=(after[i]-before[i])/rate;
+   }
+ }
+ assert(sold<=lifeLeft+0.5,
+   'six spells away sell '+sold.toFixed(1)+' cars, and the pair only had '+lifeLeft.toFixed(1));
+ assert(sold>lifeLeft-2,
+   'and they do sell the life they had: '+sold.toFixed(1)+' of '+lifeLeft.toFixed(1));
+ assert(hsp.st.every((s,k)=>!s||!h.has('h'+hsp.t+k)||s.broke),
+   'and by the end both pumps are worn out and broken');
+ console.log('PASS: pumps at different wear sell their own life and no more - '+
+   sold.toFixed(1)+' cars against '+lifeLeft.toFixed(1)+' available');
+}

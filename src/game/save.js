@@ -194,10 +194,17 @@ function awardOffline(now=Date.now()){
   if(elapsed<60)return 0;
   S.offUsed=(S.offUsed||0)+elapsed;
   /* The engineer mends first, so the pumps that earn are the pumps that can.
-     Then the rate, then the fuel and the wear that earning it caused. */
-  offlineRepairs();
-  const earned=Math.floor(Math.min(PS.offlineRate||0,autonomousRate(elapsed))*elapsed);
-  offlineFuelUse(elapsed);   /* what was sold while the game was shut is gone */
+     A mended forecourt is not the one the saved rate was taken from, so that
+     figure is taken again: leaving it at the rate of a broken pump earned
+     nothing while the fuel drained out of the ground all the same. */
+  if(offlineRepairs()>0)PS.offlineRate=autonomousRate();
+  const rate=autonomousRate(elapsed);
+  const paid=Math.min(PS.offlineRate||0,rate);
+  const earned=Math.floor(paid*elapsed);
+  /* What was sold while the game was shut is gone, and the pumps that sold it
+     are the worse for it - in the same proportion as the money that arrived,
+     so a capped rate cannot burn fuel it was not paid for. */
+  offlineFuelUse(elapsed,rate>0?paid/rate:0);
   /* The tills repay the supplier at half of every collection. Time away
      is the same income arriving later, so it repays on the same terms.
      Only the repayment is taken here: what the fuel and the repairs cost

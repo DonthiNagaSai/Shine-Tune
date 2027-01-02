@@ -271,38 +271,79 @@ function durabilityLeft(sp){
   for(const p of workingPumps(sp))cars+=Math.max(0,1-(p.st.wear||0))/r;
   return cars;
 }
-function fuelSales(sp,sec){
-  const st=storeOf(sp);if(!st||!(sec>0))return 0;
-  let cars=fuelFlow(sp)*sec;
+/* One answer for how a spell away goes on one forecourt: the cars each working
+   pump takes, pump by pump, with none of them taking more than it has life
+   for. The money, the fuel out of the ground and the wear on the equipment are
+   all read off this, so the three can never tell different stories. */
+function offlinePlan(sp,sec){
+  const out={cars:0,each:[]};
+  const pumps=workingPumps(sp);
+  const st=storeOf(sp);
+  if(!pumps.length||!st||!(sec>0))return out;
+  let demand=fuelFlow(sp)*sec;
   /* with nobody hired to meet the lorries, the forecourt sells what is in the
      ground and no more; with the hand, deliveries keep it topped up */
-  if(!has('fr1'))cars=Math.min(cars,st.w/fuelNeed(sp));
-  /* and with nobody to mend them, the pumps run out of life and stand idle:
-     a night away does not repair itself */
-  if(!has('mech1'))cars=Math.min(cars,durabilityLeft(sp));
-  return Math.max(0,cars);
+  if(!has('fr1'))demand=Math.min(demand,st.w/fuelNeed(sp));
+  /* with an engineer the pumps are mended as fast as they wear, so none of
+     them runs out; without one, each has only what is left of its life */
+  const r=has('mech1')?0:wearRate(sp);
+  const room=pumps.map(p=>r>0?Math.max(0,1-(p.st.wear||0))/r:Infinity);
+  const take=pumps.map(()=>0);
+  /* Share the demand out by how fast each pump serves, then hand what a worn
+     pump cannot take to the ones that still can, until there is nothing left
+     to place or nowhere left to put it. A pump at 4% of its life takes 4% of a
+     life's worth of cars and no more, and the rest does not quietly survive
+     into the next spell away. */
+  let left=Math.max(0,demand),guard=0;
+  while(left>1e-9&&guard++<16){
+    let weight=0;const open=[];
+    for(let i=0;i<pumps.length;i++)if(take[i]<room[i]-1e-9){open.push(i);weight+=pumps[i].crew}
+    if(!open.length||!(weight>0))break;
+    let moved=0;
+    for(const i of open){
+      const give=Math.min(left*pumps[i].crew/weight,room[i]-take[i]);
+      take[i]+=give;moved+=give;
+    }
+    if(moved<=1e-9)break;
+    left-=moved;
+  }
+  for(let i=0;i<pumps.length;i++){out.each.push({st:pumps[i].st,cars:take[i]});out.cars+=take[i]}
+  return out;
 }
-function offlineFuelUse(sec){
+function fuelSales(sp,sec){return offlinePlan(sp,sec).cars}
+/* Take the plan and make it true: the fuel those cars drank out of the ground,
+   and the wear they put on the pump that served them. `share` is how much of
+   the plan was actually paid for - the money is capped by the rate the
+   forecourt had when the game was shut, and what is not paid for is not sold
+   either, so nothing is burned or worn for income that never arrived. */
+function offlineFuelUse(sec,share){
   if(!fuelPlaza||!(sec>0))return 0;
+  const f=share===undefined?1:Math.max(0,Math.min(1,share));
   let used=0;
+  if(!(f>0))return 0;
+  const r=has('mech1')?0:1;      /* an engineer mends as fast as it wears */
   for(const sp of shops){
     const S0=SHOPS[sp.t];if(!sp.n||!S0.fu)continue;
     const st=storeOf(sp);if(!st)continue;
-    const cars=fuelSales(sp,sec);
-    offlineWear(sp,cars);
+    const plan=offlinePlan(sp,sec);
+    const rate=wearRate(sp);
+    for(const p of plan.each){
+      const cars=p.cars*f;
+      if(!(cars>0))continue;
+      if(r&&rate>0){
+        p.st.wear=Math.min(1,(p.st.wear||0)+rate*cars);
+        if(p.st.wear>=1-1e-9){p.st.wear=1;p.st.broke=true;p.st.fix=0}
+      }
+    }
     /* With a pump hand the tanks are kept topped up from the deliveries that
        arrive while the game is shut, so the fuel is paid for in the rate
        rather than taken out of the ground here. */
     if(has('fr1'))continue;
-    const take=Math.min(st.w,cars*fuelNeed(sp));
+    const take=Math.min(st.w,plan.cars*f*fuelNeed(sp));
     st.w-=take;used+=take;
   }
   return used;
 }
-/* Spread the cars that were served across the pumps that could serve them, and
-   age each one by what it did. An engineer mends a pump as it goes, so wear
-   comes back to nothing; the offline rate already subtracts what that costs.
-   Without one the wear stays on the pump and breaks it when it runs out. */
 /* Run before the rate is worked out, so the pumps the engineer mends are the
    pumps that earn. Without an engineer this does nothing: a broken pump stays
    broken until somebody sees to it. */
@@ -322,22 +363,7 @@ function offlineRepairs(){
   }
   return mended;
 }
-function offlineWear(sp,cars){
-  if(!(cars>0))return;
-  const open=[];
-  for(let k=0;k<sp.n;k++){
-    const st=sp.st[k];
-    if(st&&has('h'+sp.t+k)&&!st.broke)open.push(st);
-  }
-  if(!open.length)return;
-  const each=wearRate(sp)*cars/open.length;
-  const mech=has('mech1');
-  for(const st of open){
-    if(mech)continue;                       /* mended as fast as it wears */
-    st.wear=(st.wear||0)+each;
-    if(st.wear>=1){st.wear=1;st.broke=true;st.fix=0}
-  }
-}
+
 
 /* ---- the chapter's plazas ----
    Only the first is built. The remaining four are the next piece of work, and
